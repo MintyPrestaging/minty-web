@@ -273,9 +273,9 @@ test.describe("over the live API", () => {
       const panel = open.getByRole("region", { name: "Subscription Summary" });
       await expect(panel).toBeVisible();
       await expect(open.getByRole("article")).toHaveCount(2);
-      // The seeded shop just started a card-free Payment Request trial: a trial is not
-      // billable, so the plan is the trial at nothing a month, and no card is on file.
-      await expect(panel.getByText("(Free Trial)")).toBeVisible();
+      // The seeded shop just started a card-free Payment Request trial: an unconfirmed trial is
+      // not paid for, so no module is named (the user, 2026-12-14), nothing a month, no card.
+      await expect(panel.getByText("No module selected")).toBeVisible();
       await expect(panel.getByText(/^(HK\$|HKD ?)0$/)).toBeVisible();
       await expect(panel.getByText("Payment method")).toHaveCount(0);
       await expect(open.getByText(/was originally created/)).toBeVisible();

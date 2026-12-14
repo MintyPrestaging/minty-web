@@ -360,8 +360,8 @@ function priceOf(cards: ModuleCard[], page: ModulePage): { price: number; struck
   return { price: sum, struck: null };
 }
 
-function bundleLine(page: ModulePage, tag: string | null = null): PlanLine {
-  return { name: page.summary?.bundle_name || "Super Minty", tone: "bundle", tag };
+function bundleLine(page: ModulePage): PlanLine {
+  return { name: page.summary?.bundle_name || "Super Minty", tone: "bundle", tag: null };
 }
 
 // ---- the forecast ----------------------------------------------------------------------------
@@ -480,14 +480,15 @@ export function buildSummaryView(
   } else {
     // The names follow the modules the amount does (the user, 2026-12-14): what will be paid -
     // billed, or a CONFIRMED trial (the API's state, not the ticks). An unconfirmed trial is not
-    // named; its card still says Trial. The bundle is one line, "(Free Trial)" while any of it is.
+    // named; its card still says Trial. The bundle is one line. No "(Free Trial)" tag in the
+    // summary in any scenario (the user, 2026-12-14): the card already says Trial.
     const committed = [...billed, ...converting];
     const currentLines: PlanLine[] =
       cancelling.length === 0 && isBundleSet(committed, page)
-        ? [bundleLine(page, converting.length > 0 ? "(Free Trial)" : null)]
+        ? [bundleLine(page)]
         : [
             ...billed.map((c) => line(c, winding(c) ? "(Cancellation in progress)" : "(Active)")),
-            ...converting.map((c) => line(c, "(Free Trial)")),
+            ...converting.map((c) => line(c, null)),
           ];
     // A confirmed trial with nothing cancelling (the user, 2026-12-14): the trial is already part
     // of the subscription, so the current block prices what is CONFIRMED - the API's own future,

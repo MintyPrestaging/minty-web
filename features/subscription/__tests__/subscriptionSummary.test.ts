@@ -193,6 +193,7 @@ describe("the panel", () => {
     });
   });
 
+  // No "(Free Trial)" tag in the summary, ever (the user, 2026-12-14): the card says Trial.
   // The names follow the modules the price does (the user, 2026-12-14): an unconfirmed trial is
   // not paid for, so it is no plan - its card still says Trial.
   it("M21: an unconfirmed trial is no plan - No module selected at HKD 0", () => {
@@ -265,7 +266,7 @@ describe("the panel", () => {
     if (p.kind !== "changing") return;
     expect(p.current).toMatchObject({
       heading: "Current Subscription",
-      lines: [{ name: "Petty Cash", tone: "petty", tag: "(Free Trial)" }],
+      lines: [{ name: "Petty Cash", tone: "petty", tag: null }],
       price: "HKD\u00a0280",
       note: TRIAL_CHARGE_AFTER,
     });
@@ -279,7 +280,7 @@ describe("the panel", () => {
     if (p.kind !== "changing") return;
     expect(p.current).toMatchObject({
       heading: "Current Subscription",
-      lines: [{ name: "Super Minty", tone: "bundle", tag: "(Free Trial)" }],
+      lines: [{ name: "Super Minty", tone: "bundle", tag: null }],
       price: "HKD\u00a0400",
       struck: "HKD\u00a0560",
       note: TRIAL_CHARGE_AFTER,
@@ -293,7 +294,7 @@ describe("the panel", () => {
     const p = view("N22a", one).panel;
     if (p.kind !== "changing") throw new Error(p.kind);
     expect(p.current).toMatchObject({
-      lines: [{ name: "Petty Cash", tone: "petty", tag: "(Free Trial)" }],
+      lines: [{ name: "Petty Cash", tone: "petty", tag: null }],
       price: "HKD\u00a0280",
       note: TRIAL_CHARGE_AFTER,
     });
@@ -305,16 +306,16 @@ describe("the panel", () => {
     const p = view("N22a", one).panel;
     if (p.kind !== "changing") throw new Error(p.kind);
     expect(p.current).toMatchObject({
-      lines: [{ name: "Payment Request", tone: "payment", tag: "(Free Trial)" }],
+      lines: [{ name: "Payment Request", tone: "payment", tag: null }],
       price: "HKD\u00a0280",
     });
   });
 
-  it("N22a: both trials confirmed - one line, Super Minty (Free Trial), at the bundle price", () => {
+  it("N22a: both trials confirmed - one line, Super Minty, at the bundle price", () => {
     const p = view("N22a").panel;
     if (p.kind !== "changing") throw new Error(p.kind);
     expect(p.current).toMatchObject({
-      lines: [{ name: "Super Minty", tone: "bundle", tag: "(Free Trial)" }],
+      lines: [{ name: "Super Minty", tone: "bundle", tag: null }],
       price: "HKD\u00a0400",
       note: TRIAL_CHARGE_AFTER,
     });
@@ -611,7 +612,7 @@ describe("a tick pending (05·B)", () => {
     expect(v.modules[0].view.live).toBe(false);
     if (v.panel.kind !== "changing") throw new Error(v.panel.kind);
     expect(v.panel.current).toMatchObject({
-      lines: [{ name: "Petty Cash", tag: "(Free Trial)" }],
+      lines: [{ name: "Petty Cash", tag: null }],
       price: "HKD\u00a0280",
       note: TRIAL_CHARGE_AFTER,
     });
@@ -626,7 +627,7 @@ describe("a tick pending (05·B)", () => {
     const v = withTicks("N42b", { PAYMENT_REQUEST: false });
     if (v.panel.kind !== "changing") throw new Error(v.panel.kind);
     expect(v.panel.current).toMatchObject({
-      lines: [{ name: "Super Minty", tone: "bundle", tag: "(Free Trial)" }],
+      lines: [{ name: "Super Minty", tone: "bundle", tag: null }],
       price: "HKD\u00a0400",
       note: TRIAL_CHARGE_AFTER,
     });

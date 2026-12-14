@@ -217,7 +217,7 @@ export function PlanLines({ lines, size = "text-xl" }: { lines: PlanLine[]; size
     <ul className="flex flex-col gap-1">
       {lines.map((line) => (
         <li key={line.name} className="flex items-center gap-2">
-          {/* THE TAG SITS BESIDE THE NAME, on its baseline - "Petty Cash (Free Trial)",
+          {/* THE TAG SITS BESIDE THE NAME, on its baseline - "Petty Cash (Active)",
               "Payment Request only" (the user, 2026-09-28, reversing an earlier "under the
               name"). It wraps below only when the column cannot hold both, and never breaks
               inside itself. The transfer review (07-D) draws its own lines and keeps its own

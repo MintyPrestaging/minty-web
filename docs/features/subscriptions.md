@@ -731,15 +731,15 @@ design's rules live (`buildSummaryView(page, entity, wallet, today, pending)`, `
   what will be paid — billed, or a trial CONFIRMED in the API's state (never the pending ticks).
   An unconfirmed trial is not named in the summary (its card still says "Trial Active, N days
   remaining"): a bare trial reads "No module selected" at HKD 0; Petty Cash confirmed beside an
-  unconfirmed Payment Request trial reads "Petty Cash (Free Trial)" at HKD 280; both committed
-  read one line, "Super Minty (Free Trial)" while any of it is still a trial. Paid modules keep
-  "(Active)" in Current Subscription. "Billable" = ACTIVE or CANCELLATION_PENDING. The bundle (`summary.bundle_name`,
+  unconfirmed Payment Request trial reads "Petty Cash" at HKD 280; both committed read one line,
+  "Super Minty". **No "(Free Trial)" tag in the summary, in any scenario** (the user,
+  2026-12-14): the card already says Trial. Paid modules keep "(Active)" in Current Subscription. "Billable" = ACTIVE or CANCELLATION_PENDING. The bundle (`summary.bundle_name`,
   the API's `Super Minty`, at `summary.bundle_amount`) applies only when BOTH are billable; a
   trial is not billable, so the price is HKD 0 while an unconfirmed trial is all that is alive
   ("No module selected"), and the amount box is greyed when nothing is charged. Nothing changing → one
   block ("Selected plan", the price, "No pending changes" — or, when nothing is charged (HKD 0),
   "No active subscription"; neither bold, the user 2026-12-14). Something changing at the period end
-  — a cancellation pending, a trial that will convert — → "Current Subscription" (each module tagged "(Active)", "(Cancellation in progress)" or "(Free Trial)"; the
+  — a cancellation pending, a trial that will convert — → "Current Subscription" (a billed module tagged "(Active)" or "(Cancellation in progress)", a confirmed trial untagged; the
   singles' sum struck through where the bundle price applies; "No additional charges will apply
   during the trial period." under a trial's HKD 0) and a white "Future Subscription" card (the
   survivors — "Petty Cash only", the bundle, or "No modules selected"). **Neither heading carries
@@ -747,14 +747,13 @@ design's rules live (`buildSummaryView(page, entity, wallet, today, pending)`, `
   2026-12-11's same-day "Until"/"From"); the footer under the row names the renewal date.
   **A confirmed trial with nothing cancelling** (the user, 2026-12-14) is already part of the
   subscription: "Current Subscription" prices what is CONFIRMED — the API's `future`, e.g. Petty
-  Cash (Active) + Payment Request (Free Trial) → HKD 400, the bundle, with the singles' HKD 560
-  struck; whenever that confirmed set is the bundle its one line reads **Super Minty (Free
-  Trial)** (the bundle's name, not the two modules) — and says "Above charge applicable after trial period." under it (`TRIAL_CHARGE_AFTER`);
+  Cash active + Payment Request's trial confirmed → HKD 400, the bundle, with the singles' HKD 560
+  struck; whenever that confirmed set is the bundle its one line reads **Super Minty** (the bundle's name, not the two modules) — and says "Above charge applicable after trial period." under it (`TRIAL_CHARGE_AFTER`);
   "Future Subscription" appears only while a tick is pending, as the amount it would be updated
   to (a confirmed trial unticked: HKD 280 confirmed now, "No modules selected" after). With a
   cancellation pending too, the panel keeps today's price and the Future card as above.
   **A tag sits BESIDE its module's name**, on the name's baseline in small grey type — "Petty
-  Cash (Free Trial)", "Payment Request only" (the user, 2026-09-28, reversing an earlier
+  Cash (Active)", "Payment Request only" (the user, 2026-09-28, reversing an earlier
   "under the name") — and wraps to the next line only when the column cannot hold both
   (`PlanLines`, one `data-plan-line` row per module). The transfer review's summary (07-D, §14)
   draws its own lines and keeps its tag row under them, by the user's call.

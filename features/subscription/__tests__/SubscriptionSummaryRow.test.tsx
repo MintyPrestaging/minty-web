@@ -296,7 +296,8 @@ describe("SubscriptionSummaryRow", () => {
     expect(pc).toHaveAttribute("data-ticked", "false");
     expect(within(pc).queryByText(/Adding|Removing|Reactivate/)).not.toBeInTheDocument();
     const p = panel();
-    expect(within(p).getByText("(Free Trial)")).toBeInTheDocument();
+    expect(within(p).getByText("Petty Cash")).toBeInTheDocument();
+    expect(within(p).queryByText("(Free Trial)")).not.toBeInTheDocument();
     expect(within(p).getByText(/Future Subscription/)).toBeInTheDocument();
     expect(within(p).getByText(NO_MODULES)).toBeInTheDocument();
     expect(within(p).getByRole("button", { name: CONFIRM_CHANGE })).toBeInTheDocument();
@@ -308,10 +309,8 @@ describe("SubscriptionSummaryRow", () => {
     show("N42b");
     const p = panel();
     expect(within(p).getByText(/Current Subscription/)).toBeInTheDocument();
-    // Beside the name, on the same line - not under it (the user, 2026-09-28).
-    expect(lineOf(within(p).getByText("(Free Trial)"))).toHaveTextContent(
-      /^Super Minty\s*\(Free Trial\)$/,
-    );
+    // The bundle's name alone - no "(Free Trial)" in the summary (the user, 2026-12-14).
+    expect(lineOf(within(p).getByText("Super Minty"))).toHaveTextContent(/^Super Minty$/);
     expect(within(p).getByText(/HKD\s400/)).toBeInTheDocument();
     expect(within(p).getByText(TRIAL_CHARGE_AFTER)).toBeInTheDocument();
     expect(within(p).queryByText(/Future Subscription/)).not.toBeInTheDocument();
