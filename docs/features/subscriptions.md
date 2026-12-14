@@ -725,8 +725,8 @@ design's rules live (`buildSummaryView(page, entity, wallet, today, pending)`, `
   row, opening another company or reloading drops every pending tick. The confirm button
   **asks first** (§13) and, confirmed there, **applies** the change (§12). One reading off the
   frames: the Future card
-  is not drawn when nothing bills now and nothing will (a confirmed trial unticked): the Current
-  block says it all.
+  is not drawn when nothing bills now and nothing will (a trial unticked with no confirmed trial
+  behind it): the Current block says it all.
 - **The panel.** "Billable" = ACTIVE or CANCELLATION_PENDING. The bundle (`summary.bundle_name`,
   the API's `Super Minty`, at `summary.bundle_amount`) applies only when BOTH are billable; a
   trial is not billable, so the price is HKD 0 while a trial is all that is alive ("Petty Cash
@@ -738,6 +738,13 @@ design's rules live (`buildSummaryView(page, entity, wallet, today, pending)`, `
   survivors — "Petty Cash only", the bundle, or "No modules selected"). **Neither heading carries
   a date** (the user, 2026-12-12: "Until 6 January" over "From 7 January" confused; it replaces
   2026-12-11's same-day "Until"/"From"); the footer under the row names the renewal date.
+  **A confirmed trial with nothing cancelling** (the user, 2026-12-14) is already part of the
+  subscription: "Current Subscription" prices what is CONFIRMED — the API's `future`, e.g. Petty
+  Cash (Active) + Payment Request (Free Trial) → HKD 400, the bundle, with the singles' HKD 560
+  struck — and says "Above charge applicable after trial period." under it (`TRIAL_CHARGE_AFTER`);
+  "Future Subscription" appears only while a tick is pending, as the amount it would be updated
+  to (a confirmed trial unticked: HKD 280 confirmed now, "No modules selected" after). With a
+  cancellation pending too, the panel keeps today's price and the Future card as above.
   **A tag sits BESIDE its module's name**, on the name's baseline in small grey type — "Petty
   Cash (Free Trial)", "Payment Request only" (the user, 2026-09-28, reversing an earlier
   "under the name") — and wraps to the next line only when the column cannot hold both
@@ -833,7 +840,7 @@ button in 05·B lands". Built 2026-09-22.
   reversible without limit until the trial ends); a running trial, ticked → `authorize-billing {codes}`
   (confirms THOSE trials only - per module, the owner 2026-12-11: only a confirmed module
   converts, the others end with their trial; the card's `trial_confirmed` drives its tick, and
-  "Future Subscription" is the API's `future` while no tick is pending); a suspended
+  the confirmed amount in "Current Subscription" is the API's `future`); a suspended
   module, ticked → `retry-payment` (the outstanding invoice, now); an expired trial, ticked →
   `restart-billing` (**this charges** the nominated card); an ended paid module, ticked →
   `reactivate {codes, confirm: true}` (**this charges** ONE invoice on the company's card: the

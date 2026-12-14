@@ -23,6 +23,8 @@ import { whole } from "@/features/subscription/__tests__/whole";
 import { AUTO_RENEW, TRIAL_PRORATED } from "@/features/subscription/components/RowFooter";
 import {
   CONFIRM_CHANGE,
+  NO_MODULES,
+  TRIAL_CHARGE_AFTER,
   TRIAL_NOTICE,
   buildSummaryView,
   type PendingTicks,
@@ -287,15 +289,27 @@ describe("SubscriptionSummaryRow", () => {
     expect(screen.getByRole("button", { name: CONFIRM_CHANGE })).toBeInTheDocument();
   });
 
-  it("NX21a: unticking a confirmed trial - no chip, the trial now and no future block", () => {
+  it("NX21a: unticking a confirmed trial - no chip, the trial now and nothing after", () => {
     show("N21a", WALLET, { PETTY_CASH: false });
     const pc = screen.getByRole("article", { name: "Petty Cash" });
     expect(pc).toHaveAttribute("data-ticked", "false");
     expect(within(pc).queryByText(/Adding|Removing|Reactivate/)).not.toBeInTheDocument();
     const p = panel();
     expect(within(p).getByText("(Free Trial)")).toBeInTheDocument();
-    expect(within(p).queryByText(/Future Subscription/)).not.toBeInTheDocument();
+    expect(within(p).getByText(/Future Subscription/)).toBeInTheDocument();
+    expect(within(p).getByText(NO_MODULES)).toBeInTheDocument();
     expect(within(p).getByRole("button", { name: CONFIRM_CHANGE })).toBeInTheDocument();
+  });
+
+  // The user, 2026-12-14: a confirmed trial prices into Current Subscription with a note, and
+  // Future Subscription waits for a pending tick.
+  it("N42b: a confirmed trial beside an active module - one block, the bundle, the note", () => {
+    show("N42b");
+    const p = panel();
+    expect(within(p).getByText(/Current Subscription/)).toBeInTheDocument();
+    expect(within(p).getByText(/HKD\s400/)).toBeInTheDocument();
+    expect(within(p).getByText(TRIAL_CHARGE_AFTER)).toBeInTheDocument();
+    expect(within(p).queryByText(/Future Subscription/)).not.toBeInTheDocument();
   });
 
   // The card on file shows whichever form the panel takes (the user, 2026-12-14: a confirmed

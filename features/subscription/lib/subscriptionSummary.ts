@@ -25,7 +25,10 @@
  * - when something changes at the period end - a cancellation pending, a trial that will
  *   convert, or a pending tick - the panel splits into "Current Subscription" and "Future
  *   Subscription", with no dates under them (the user, 2026-12-12: they confused); otherwise it reads "No pending
- *   changes". The future is what the ticks say; the current is what the API says today.
+ *   changes". The future is what the ticks say; the current is what the API says today. A
+ *   confirmed trial with nothing cancelling (the user, 2026-12-14) is already part of the
+ *   subscription: the current block prices what is confirmed (`page.future`) with "Above charge
+ *   applicable after trial period.", and the future block appears only while a tick is pending.
  * - the payment method shows when a card is nominated for the company; the footer names the
  *   day the company was created and the next renewal date the panel knows.
  *
@@ -149,6 +152,8 @@ export type RowFooterFacts = {
 export const TRIAL_NOTICE =
   "Confirm your subscription at any time during the trial. You'll continue to enjoy all remaining trial days before billing begins.";
 export const TRIAL_NO_CHARGE = "No additional charges will apply during the trial period.";
+/** Under Current Subscription's price when a confirmed trial is in it (the user, 2026-12-14). */
+export const TRIAL_CHARGE_AFTER = "Above charge applicable after trial period.";
 export const NO_MODULE = "No module selected";
 export const NO_MODULES = "No modules selected";
 export const CONFIRM_CHANGE = "Confirm Subscription Change";
@@ -475,15 +480,26 @@ export function buildSummaryView(
             ...billed.map((c) => line(c, winding(c) ? "(Cancellation in progress)" : "(Active)")),
             ...trials.map((c) => line(c, "(Free Trial)")),
           ];
-    const current = f.now;
+    // A confirmed trial with nothing cancelling (the user, 2026-12-14): the trial is already part
+    // of the subscription, so the current block prices what is CONFIRMED - the API's own future,
+    // whatever the ticks say - with "Above charge applicable after trial period." under it.
+    const confirmedTrial = f.converting.length > 0 && cancelling.length === 0;
+    const current = confirmedTrial ? forecast(page, today).after : f.now;
+    const currentNote = confirmedTrial
+      ? TRIAL_CHARGE_AFTER
+      : current.price === 0 && trials.length > 0
+        ? TRIAL_NO_CHARGE
+        : null;
     const futureLines: PlanLine[] =
       future.length > 0 && isBundleSet(future, page)
         ? [bundleLine(page)]
         : future.map((c) => line(c, future.length === 1 ? "only" : null));
     const futurePrice = f.after;
-    // Nothing billing now and nothing after (a confirmed trial unticked - the NX-frames): the
-    // current block says it all and there is no future to draw.
-    const showFuture = future.length > 0 || billed.length > 0;
+    // With a confirmed trial the future is only the amount a pending tick would update it to.
+    // Otherwise: nothing billing now and nothing after (a trial unticked) leaves nothing to draw.
+    const showFuture = confirmedTrial
+      ? changedCards.length > 0
+      : future.length > 0 || billed.length > 0;
     panel = {
       kind: "changing",
       current: {
@@ -492,7 +508,7 @@ export function buildSummaryView(
           currentLines.length > 0 ? currentLines : [{ name: NO_MODULE, tone: "none", tag: null }],
         price: money(current.price),
         struck: current.struck !== null ? money(current.struck) : null,
-        note: current.price === 0 && trials.length > 0 ? TRIAL_NO_CHARGE : null,
+        note: currentNote,
         greyed: true,
       },
       future: showFuture

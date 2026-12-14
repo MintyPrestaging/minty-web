@@ -262,7 +262,19 @@ export const NOT_ADMIN: ModulePage = page(FIXTURES.A.cards, { can_manage_modules
 // ---- 05·A - the open row ("Subscription Summary") ---------------------------------------------
 
 export type SummaryFrame =
-  "M11" | "M21" | "M22" | "M24" | "M31" | "M44" | "M45" | "M51" | "M61" | "N21a" | "N22a" | "NX21a";
+  | "M11"
+  | "M21"
+  | "M22"
+  | "M24"
+  | "M31"
+  | "M44"
+  | "M45"
+  | "M51"
+  | "M61"
+  | "N21a"
+  | "N22a"
+  | "N42b"
+  | "NX21a";
 
 /**
  * The 05·A states the tests render, keyed by the design's frame (down = Petty Cash, across =
@@ -292,6 +304,8 @@ export const SUMMARY_FIXTURES: Record<SummaryFrame, ModulePage> = {
   N21a: page([confirmedTrial("PETTY_CASH", 3), neverStarted("PAYMENT_REQUEST")]),
   /** Both trials confirmed: both ticked, the bundle from the day after the first one ends. */
   N22a: page([confirmedTrial("PETTY_CASH", 3), confirmedTrial("PAYMENT_REQUEST", 15)]),
+  /** Petty Cash active, Payment Request's trial confirmed: the bundle once the trial ends. */
+  N42b: page([active("PETTY_CASH"), confirmedTrial("PAYMENT_REQUEST", 12)]),
   /** N21a unticked: still a trial with 3 days, unticked, and ticking it again restores it. */
   NX21a: page([stoppedTrial("PETTY_CASH", 3), neverStarted("PAYMENT_REQUEST")]),
 };

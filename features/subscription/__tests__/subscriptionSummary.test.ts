@@ -17,6 +17,7 @@ import type { ModulePage } from "@/features/subscription/api/moduleSettings";
 import {
   NO_MODULE,
   NO_MODULES,
+  TRIAL_CHARGE_AFTER,
   TRIAL_NO_CHARGE,
   buildSummaryView,
   forecast,
@@ -251,17 +252,47 @@ describe("the panel", () => {
     expect(p.future?.price).toBe("HKD\u00a00");
   });
 
-  it("N21a: a confirmed trial - HKD 0 now with the no-charge note, its price from the day after", () => {
+  // The user, 2026-12-14: a confirmed trial is part of the subscription already. "Current
+  // Subscription" prices what is confirmed, says the charge starts after the trial, and no
+  // "Future Subscription" is drawn until a tick is pending.
+  it("N21a: a confirmed trial - its price as the current, charged after the trial, no future", () => {
     const p = view("N21a").panel;
     expect(p.kind).toBe("changing");
     if (p.kind !== "changing") return;
     expect(p.current).toMatchObject({
+      heading: "Current Subscription",
       lines: [{ name: "Petty Cash", tone: "petty", tag: "(Free Trial)" }],
-      price: "HKD\u00a00",
-      note: TRIAL_NO_CHARGE,
+      price: "HKD\u00a0280",
+      note: TRIAL_CHARGE_AFTER,
     });
+    expect(p.future).toBeNull();
+  });
+
+  it("N42b: Petty Cash active, Payment Request's trial confirmed - the bundle as the current", () => {
+    const p = view("N42b").panel;
+    expect(p.kind).toBe("changing");
+    if (p.kind !== "changing") return;
+    expect(p.current).toMatchObject({
+      heading: "Current Subscription",
+      lines: [
+        { name: "Petty Cash", tone: "petty", tag: "(Active)" },
+        { name: "Payment Request", tone: "payment", tag: "(Free Trial)" },
+      ],
+      price: "HKD\u00a0400",
+      struck: "HKD\u00a0560",
+      note: TRIAL_CHARGE_AFTER,
+    });
+    expect(p.future).toBeNull();
+  });
+
+  it("a confirmed trial beside a cancellation keeps today's price and the future", () => {
+    const base = SUMMARY_FIXTURES.N42b;
+    const both: ModulePage = { ...base, cards: [SUMMARY_FIXTURES.M51.cards[0], base.cards[1]] };
+    const p = view("N42b", both).panel;
+    if (p.kind !== "changing") throw new Error(p.kind);
+    expect(p.current).toMatchObject({ price: "HKD\u00a0280", note: null });
     expect(p.future).toMatchObject({
-      lines: [{ name: "Petty Cash", tone: "petty", tag: "only" }],
+      lines: [{ name: "Payment Request", tag: "only" }],
       price: "HKD\u00a0280",
     });
   });
@@ -538,18 +569,32 @@ describe("a tick pending (05·B)", () => {
     expect(v.pendingChange?.seam).toBe("reactivate_ended");
   });
 
-  it("NX21a: unticking a confirmed trial - no chip, the trial now, no future to draw", () => {
+  it("NX21a: unticking a confirmed trial - no chip, the confirmed price now, nothing after", () => {
     const v = withTicks("N21a", { PETTY_CASH: false });
     expect(v.modules[0]).toMatchObject({ tick: "unticked", chip: null, changed: true });
     expect(v.modules[0].view.live).toBe(false);
     if (v.panel.kind !== "changing") throw new Error(v.panel.kind);
     expect(v.panel.current).toMatchObject({
       lines: [{ name: "Petty Cash", tag: "(Free Trial)" }],
-      price: "HKD\u00a00",
-      note: TRIAL_NO_CHARGE,
+      price: "HKD\u00a0280",
+      note: TRIAL_CHARGE_AFTER,
     });
-    expect(v.panel.future).toBeNull();
+    expect(v.panel.future).toMatchObject({
+      lines: [{ name: NO_MODULES, tone: "none", tag: null }],
+      price: "HKD\u00a00",
+    });
     expect(v.pendingChange).toMatchObject({ code: "PETTY_CASH", seam: "cancel" });
+  });
+
+  it("N42b with Payment Request unticked - the confirmed bundle now, the amount to be updated after", () => {
+    const v = withTicks("N42b", { PAYMENT_REQUEST: false });
+    if (v.panel.kind !== "changing") throw new Error(v.panel.kind);
+    expect(v.panel.current).toMatchObject({ price: "HKD\u00a0400", note: TRIAL_CHARGE_AFTER });
+    expect(v.panel.future).toMatchObject({
+      heading: "Future Subscription",
+      lines: [{ name: "Petty Cash", tag: "only" }],
+      price: "HKD\u00a0280",
+    });
   });
 
   // R1 + R2 (owner, 2026-11-10): once saved, the unticked trial is still a trial, unticked, and
