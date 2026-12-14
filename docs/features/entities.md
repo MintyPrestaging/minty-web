@@ -206,7 +206,7 @@ call 2026-09-29: one sidebar, two views, over the page — nothing navigates):
   reverses the morning's rule that the badge was not a button;
 - the ≡ opens it on **the menu** (`components/ui/SideMenu.tsx`, the Figma 02 design on every
   page): the Minty mark; the person (avatar + name), which switches to My Profile; Select Entity;
-  Manage subscriptions (only while subscriptions are on); inside a company only, its Petty Cash
+  Manage subscriptions (always, for everyone - the user, 2026-12-14); inside a company only, its Petty Cash
   and Payment Request sections; the cat (Flask's `sidepanel_cat`), above the last group;
   Settings (inside a company only — never on this list) and Logout.
 

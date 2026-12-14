@@ -463,9 +463,11 @@ started=<code>` and let the list rebuild the row from the company's page model a
     and says nothing is charged (`UNCONFIRMED_NOTE`). Accepting posts no `billing_group_id` and
     makes the recipient the subscriber.
   - **The figures** (08-A's `overview` and My Profile's overview) count only the viewer's own rows.
-  - **The sidebar item** is drawn only when accounts-api's `user.can_view_subscriptions` is true
-    (`sidebarHost.loadViewer` passes it to `@minty/shared` v0.19). That covers every member,
-    cashier and up, and subscribers (2026-12-09).
+  - **The sidebar item** is drawn for everyone, like Select Entity (the user, 2026-12-14;
+    `@minty/shared` v0.69): the page shows each person only the rows they may see, and the cat's
+    empty state when there are none. accounts-api's `user.can_view_subscriptions`
+    (`sidebarHost.loadViewer` passes it on) now decides only whether a module not activated offers
+    Activate: every member, cashier and up, and subscribers (2026-12-09).
 - **No re-entry from Stripe** (2026-10-01). The page used to settle `?session_id=` (back from
   Stripe Checkout, posting `checkout-complete`) and `?checkout_error=`; nothing hands the browser
   to a Stripe-hosted page any more, so neither is read and the action is gone from the API.

@@ -59,9 +59,9 @@ describe("NavMenu", () => {
     expect(menu.getByRole("button", { name: "Logout" })).toBeInTheDocument();
   });
 
-  // The user, 2026-12-09: Manage subscriptions is for every member, cashier and up, and
-  // subscribers - accounts-api's `user.can_view_subscriptions`, which the host passes on.
-  it("a member with no role who pays for nothing is not offered Manage subscriptions", async () => {
+  // The user, 2026-12-14: Manage subscriptions is always there, like Select Entity - even for a
+  // member with no role (`can_view_subscriptions` false); the page shows them only what they may see.
+  it("a member with no role who pays for nothing is still offered Manage subscriptions", async () => {
     setAuth(TOKEN, "", "");
     at("/entities");
     _setViewerLoaderForTests(() =>
@@ -71,7 +71,10 @@ describe("NavMenu", () => {
     const menu = await openMenu();
     await waitFor(() => expect(menu.getByText("BB")).toBeInTheDocument());
     expect(menu.getByRole("link", { name: "Select Entity" })).toBeInTheDocument();
-    expect(menu.queryByRole("link", { name: "Manage subscriptions" })).toBeNull();
+    expect(menu.getByRole("link", { name: "Manage subscriptions" })).toHaveAttribute(
+      "href",
+      "/subscription",
+    );
   });
 
   it("the list never offers a company's items, even with one left in the cookie", async () => {
