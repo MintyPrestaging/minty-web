@@ -1347,7 +1347,7 @@ is off:
   settings): with the ONE account, `AccountPickerDialog` is a "Payment method" sheet - "Charged
   to Visa ending in 4121", read only, _Change card_ (_Add card_ with none) and Confirm; no rows,
   no _New billing account_ (until 2026-12-12's one-card rule it confirmed itself undrawn);
-- `NO_CARD_FOR_TRIAL` says "Add a card to it.".
+- `NO_CARD_FOR_TRIAL` says "There's no card to charge yet. Add a card first.".
 
 **AND ONE CARD (owner, 2026-12-12, same switch).** Every entity the payer pays for is charged to
 the one card; a new card REPLACES it (minty-subscription-api detaches the old one, and charges a
@@ -1365,6 +1365,25 @@ past-due account's unpaid invoice to the new card at once - `confirm`'s `retry`)
 - the open row's payment method has _Change card_ (ClickUp z941ac58vx) - the card screen;
 - 07-D's column is "Payment method" (the card, no account name), its link _Add card_ only when
   there is none, and the note "charged to your card".
+
+**NO "BILLING ACCOUNT" ANYWHERE (the user, 2026-12-14, same switch).** The payer never meets the
+idea of an account:
+
+- `AccountPickerDialog` is ALWAYS the "Payment method" sheet while the switch is off, whatever
+  reaches it - no `targets` (08-A / 08-B's "show"), or several accounts (a payer the merge has
+  not reached): it shows the company's own account's card (`currentId`), else the first; with
+  none, the form opens titled _Add card_. `MoveCompanyDialog` draws nothing;
+- 07-E's account list is not drawn: 07-D stays, and its _Add card_ opens the same sheet over it
+  (`useSubscriptionRequests`' `takeAccount` / `cardAdded` / `backToReview`);
+- the words: the first-card form is _Add card_ / _Save card_ (its "Billing company" and "Billing
+  Email" stay - what invoices are addressed to, and the API needs both to open the account);
+  08-B with none is "No card yet" + _Add card_; "Entities charged to this card"; 08-C's Save is
+  _Save_; the 08-A card's region is "Payment method"; and every load / not-found / refusal toast
+  names the card (`lib/billingAccounts.ts`, `lib/billing.ts`, `NO_ACCOUNT_FOR_CARD`,
+  `CARD_NOT_FOUND`). The page form's "first payment method on your billing account" note is
+  gone;
+- the API's own refusals are worded the same way (`store.say`), and its accounts read
+  (`GET /api/me/billing/accounts`) returns the oldest account only.
 
 minty-subscription-api's `store.MULTI_BILLING_ACCOUNTS` makes the server reuse the payer's oldest
 account on every path that could open a second, and minty-onboarding-web's `lib/billing.ts` has

@@ -27,6 +27,13 @@ const fake = vi.hoisted(() => ({
   addressOptions: [] as unknown[],
 }));
 
+// The form as it reads with several billing accounts per payer - the switch on
+// (`lib/billingAccountRule`; the one-card words are `OneBillingAccount.test.tsx`).
+vi.mock("@/features/subscription/lib/billingAccountRule", () => ({
+  MULTI_BILLING_ACCOUNTS: true,
+  oneAccountOnly: <T,>(data: T) => data,
+}));
+
 vi.mock("@stripe/stripe-js/pure", () => ({
   loadStripe: vi.fn(async () => fake.stripe),
 }));

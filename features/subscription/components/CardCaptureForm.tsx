@@ -62,7 +62,10 @@ import {
 } from "@/components/ui/sheetClasses";
 import type { SetupIntentState } from "@/features/subscription/hooks/useCardForm";
 import { CARD_MANDATE, STRIPE_NOTE } from "@/features/subscription/lib/billing";
-import { SAVE_BILLING_ACCOUNT } from "@/features/subscription/lib/billingAccounts";
+import {
+  MULTI_BILLING_ACCOUNTS,
+  SAVE_BILLING_ACCOUNT,
+} from "@/features/subscription/lib/billingAccounts";
 import { STRIPE_FONTS, stripeFor } from "@/features/subscription/lib/stripe";
 import { pageAppearance } from "@/features/subscription/lib/stripeAppearance";
 import { sheetAppearance, useStripeAppearance } from "@minty/shared/stripeAppearance";
@@ -272,7 +275,7 @@ function PageForm(props: FormProps) {
         options={PAYMENT_ELEMENT_OPTIONS}
       />
       <AddressElement options={addressOptions} onChange={form.onAddressChange} />
-      {props.firstCard && (
+      {props.firstCard && MULTI_BILLING_ACCOUNTS && (
         <p className="text-[13px] text-text-secondary">
           This is the first payment method on your billing account, so it is the one card pickers
           will offer first.

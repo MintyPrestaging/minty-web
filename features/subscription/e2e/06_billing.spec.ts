@@ -41,6 +41,9 @@ const STUB_CREDS = {
 };
 const creds = () => credentials() ?? STUB_CREDS;
 const body = (page: Page) => page.getByRole("main");
+// One card per payer (2026-12-14): 08-A's card is the "Payment method", and 08-C saves "Save".
+const ACCOUNT_CARD = MULTI_BILLING_ACCOUNTS ? "Billing account" : "Payment method";
+const DETAILS_SAVE = MULTI_BILLING_ACCOUNTS ? "Save billing account" : "Save";
 
 const json = (data: unknown, status = 200) => ({
   status,
@@ -181,7 +184,7 @@ test.describe("billing", () => {
     await expect(body(page).getByRole("heading", { level: 1 })).toHaveText(
       "Subscription & Billing",
     );
-    const account = body(page).getByRole("region", { name: "Billing account" });
+    const account = body(page).getByRole("region", { name: ACCOUNT_CARD });
     await expect(account).toContainText("Company A Limited");
     // A payment on Company A failed: due now, so no date - and never the anchor (28 Jul).
     await expect(account).toContainText("Due Immediately");
@@ -207,7 +210,7 @@ test.describe("billing", () => {
     const { posts } = await stubBilling(page, WALLET_TWO);
     await handoff(page, creds(), "/subscription", { entity_id: "" });
 
-    const account = body(page).getByRole("region", { name: "Billing account" });
+    const account = body(page).getByRole("region", { name: ACCOUNT_CARD });
     await account.getByText("Next Billing Date").click();
     const picker = page.getByRole("dialog", { name: "Billing Accounts" });
     await expect(picker.getByRole("radio")).toHaveCount(3);
@@ -225,7 +228,7 @@ test.describe("billing", () => {
     const { invoiceQueries } = await stubBilling(page, WALLET_TWO);
     await handoff(page, creds(), "/subscription?account=acc-vine", { entity_id: "" });
 
-    const account = body(page).getByRole("region", { name: "Billing account" });
+    const account = body(page).getByRole("region", { name: ACCOUNT_CARD });
     await expect(account).toContainText("Vine Consulting Limited");
     await account.getByRole("button", { name: /Go to payment details and invoices/ }).click();
     await page.waitForURL(
@@ -245,7 +248,7 @@ test.describe("billing", () => {
     const { posts } = await stubBilling(page, WALLET_TWO);
     await handoff(page, creds(), "/subscription", { entity_id: "" });
 
-    const account = body(page).getByRole("region", { name: "Billing account" });
+    const account = body(page).getByRole("region", { name: ACCOUNT_CARD });
     await account.getByRole("button", { name: /Change billing account/ }).click();
     const step1 = page.getByRole("dialog", { name: "Change billing account" });
     // A company whose payment failed stays where its debt is.
@@ -745,13 +748,13 @@ test.describe("billing", () => {
 
     // Past the column's 255: the API's words, under the field, and nothing sent.
     await company.fill("x".repeat(256));
-    await form.getByRole("button", { name: "Save billing account" }).click();
+    await form.getByRole("button", { name: DETAILS_SAVE }).click();
     await expect(form.getByText(TOO_LONG)).toBeVisible();
     await expect(company).toHaveAttribute("aria-invalid", "true");
     expect(posts).toEqual([]);
 
     await company.fill("Company A Holdings Limited");
-    await form.getByRole("button", { name: "Save billing account" }).click();
+    await form.getByRole("button", { name: DETAILS_SAVE }).click();
     await page.waitForURL(
       (u) =>
         u.pathname === "/subscription/billing" && u.searchParams.get("account") === "acc-company-a",
@@ -774,7 +777,7 @@ test.describe("billing", () => {
     const { posts } = await stubBilling(page, WALLET_TWO);
     await handoff(page, creds(), "/subscription", { entity_id: "" });
 
-    const account = body(page).getByRole("region", { name: "Billing account" });
+    const account = body(page).getByRole("region", { name: ACCOUNT_CARD });
     await account.getByText("Next Billing Date").click();
     const list = page.getByRole("dialog", { name: "Billing Accounts" });
     await expect(list.getByRole("radio")).toHaveCount(3);
@@ -808,7 +811,7 @@ test.describe("billing", () => {
     await stubBilling(page, WALLET_TWO);
     await handoff(page, creds(), "/subscription", { entity_id: "" });
 
-    const account = body(page).getByRole("region", { name: "Billing account" });
+    const account = body(page).getByRole("region", { name: ACCOUNT_CARD });
     await account.getByRole("button", { name: /Change billing account/ }).click();
     const step1 = page.getByRole("dialog", { name: "Change billing account" });
     await step1.getByText("Nexora Health Limited").click();

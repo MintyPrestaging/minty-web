@@ -37,7 +37,7 @@ import { useImperativeHandle, useMemo, useRef, type ReactNode, type Ref } from "
 import {
   ADDRESS_UNAVAILABLE,
   NO_CARD_FOR_ADDRESS,
-  SAVE_BILLING_ACCOUNT,
+  DETAILS_SAVE,
   cardAddress,
   type CardAddress,
   type DetailsErrors,
@@ -270,7 +270,7 @@ export function BillingDetailsForm({
           aria-busy={busy || undefined}
           className="rounded-[10px] bg-action-primary px-[22px] py-3 text-[15px] font-semibold text-action-on-primary hover:opacity-90 disabled:opacity-60"
         >
-          {busy ? "Saving…" : SAVE_BILLING_ACCOUNT}
+          {busy ? "Saving…" : DETAILS_SAVE}
         </button>
       </div>
     </form>

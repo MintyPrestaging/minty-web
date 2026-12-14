@@ -58,7 +58,9 @@ import {
 import { BILLING, moduleRoutes } from "@/features/subscription/lib/paths";
 
 export const SETUP_FAILED = "The card form didn’t open. Mind trying again?";
-export const CARD_NOT_FOUND = "That card isn’t on your billing account.";
+export const CARD_NOT_FOUND = MULTI_BILLING_ACCOUNTS
+  ? "That card isn’t on your billing account."
+  : "That card isn’t the one you’re charged to.";
 export const SAVE_FAILED = "That didn’t save. Mind trying again?";
 export const EXPIRY_INVALID = "That expiry date doesn’t look right - month 1-12, and a year.";
 

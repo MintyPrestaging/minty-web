@@ -11,7 +11,10 @@
 
 import Image from "next/image";
 
-import { NewAccountDialog } from "@/features/subscription/components/BillingAccountDialogs";
+import {
+  AccountPickerDialog,
+  NewAccountDialog,
+} from "@/features/subscription/components/BillingAccountDialogs";
 import { PortalHero } from "@/features/subscription/components/PortalHero";
 import {
   IncomingRequestReview,
@@ -23,11 +26,15 @@ import {
   useSubscriptionRequests,
   type UseSubscriptionRequestsArgs,
 } from "@/features/subscription/hooks/useSubscriptionRequests";
+import { MULTI_BILLING_ACCOUNTS } from "@/features/subscription/lib/billingAccountRule";
 
 export function SubscriptionRequestsScreen(args: UseSubscriptionRequestsArgs) {
   const r = useSubscriptionRequests(args);
-  const reviewing = r.reviewed && r.step === "review";
-  const picking = r.reviewed && r.step !== "review";
+  // One card per payer (2026-12-14): 07-E's account list is not drawn - 07-D stays, and its
+  // "Add card" opens the "Payment method" sheet over it (the card, Change card / Add card).
+  const oneCard = !MULTI_BILLING_ACCOUNTS && r.reviewed && r.step !== "review" ? r.reviewed : null;
+  const reviewing = r.reviewed && (r.step === "review" || oneCard);
+  const picking = r.reviewed && r.step !== "review" && !oneCard;
   const title = reviewing
     ? "Transfer Subscription - Choose Modules"
     : picking
@@ -102,6 +109,23 @@ export function SubscriptionRequestsScreen(args: UseSubscriptionRequestsArgs) {
             />
           )}
         </section>
+      )}
+
+      {oneCard?.accounts && !r.addingAccount && (
+        <AccountPickerDialog
+          // A first card opens the account: the sheet starts again on it.
+          key={oneCard.accounts.accounts.length}
+          data={oneCard.accounts}
+          currentId={oneCard.accountId}
+          targets={oneCard.targets}
+          fixture={args.fixture}
+          busy={r.busy}
+          error={r.actionError}
+          onConfirm={r.takeAccount}
+          onCardAdded={r.cardAdded}
+          onOpened={r.accountOpened}
+          onClose={r.backToReview}
+        />
       )}
 
       {r.addingAccount && (

@@ -82,6 +82,8 @@ export type ReviewedRequest = {
   viewStatus: "loading" | "ready" | "error";
   /** The person's billing accounts, each with the reason it cannot pay when it cannot. */
   targets: MoveTarget[];
+  /** The accounts as read, for the one-card "Payment method" sheet; null until read. */
+  accounts: BillingAccounts | null;
   /** The account the company will be billed to, and the card it charges. */
   accountId: string | null;
   account: BillingAccount | null;
@@ -105,6 +107,12 @@ export type UseSubscriptionRequestsResult = {
   chooseAccount: () => void;
   pickAccount: (id: string) => void;
   confirmAccount: () => void;
+  /** One card per payer: the "Payment method" sheet's Confirm - this account, back to 07-D. */
+  takeAccount: (id: string) => void;
+  /** One card per payer: a card added or changed in the sheet; the accounts as they now stand. */
+  cardAdded: (accountId: string, accounts: BillingAccounts) => void;
+  /** Back to 07-D without choosing. */
+  backToReview: () => void;
   /** "New billing account": the sheet, over 07-E, while it is open. */
   addingAccount: boolean;
   addAccount: () => void;
@@ -290,6 +298,7 @@ export function useSubscriptionRequests({
       view,
       viewStatus: c?.status ?? "loading",
       targets,
+      accounts: c?.accounts ?? null,
       accountId: account?.id ?? null,
       account,
       card: account?.card ?? null,
@@ -341,6 +350,19 @@ export function useSubscriptionRequests({
   const confirmAccount = useCallback(() => {
     if (accountId) setStep("review");
   }, [accountId]);
+  const takeAccount = useCallback((id: string) => {
+    setAccountId(id);
+    setStep("review");
+  }, []);
+  const cardAdded = useCallback((id: string, accounts: BillingAccounts) => {
+    setCompany((c) => (c ? { ...c, accounts } : c));
+    setAccountId(id);
+    setStep("review");
+  }, []);
+  const backToReview = useCallback(() => {
+    setActionError(null);
+    setStep("review");
+  }, []);
   /**
    * OPENING AN ACCOUNT HAPPENS HERE, not on the billing page: leaving would answer the request
    * by abandoning it - the offer under review, the company's cards and the ticks all gone.
@@ -429,6 +451,9 @@ export function useSubscriptionRequests({
     chooseAccount,
     pickAccount,
     confirmAccount,
+    takeAccount,
+    cardAdded,
+    backToReview,
     addingAccount,
     addAccount,
     accountOpened,

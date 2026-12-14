@@ -14,7 +14,10 @@ import { setAuth } from "@/lib/auth";
 import { ACCOUNTS } from "@/features/subscription/__fixtures__/billing";
 import { fetchBillingAccounts, type BillingAccount } from "@/features/subscription/api/payerPortal";
 import { BillingAccountCard } from "@/features/subscription/components/BillingOverviewPanels";
-import { AccountPickerDialog } from "@/features/subscription/components/BillingAccountDialogs";
+import {
+  AccountPickerDialog,
+  MoveCompanyDialog,
+} from "@/features/subscription/components/BillingAccountDialogs";
 import { TransferAccountPicker } from "@/features/subscription/components/SubscriptionRequestsPanels";
 import {
   MULTI_BILLING_ACCOUNTS,
@@ -24,8 +27,28 @@ import {
 } from "@/features/subscription/lib/billingAccounts";
 import { oneAccountOnly } from "@/features/subscription/lib/billingAccountRule";
 import { OneCardPanel } from "@/features/subscription/components/BillingPanels";
-import { cardRows } from "@/features/subscription/lib/billing";
-import { accountBilling, accountWallet } from "@/features/subscription/lib/billingAccounts";
+import {
+  BILLING_ACCOUNT,
+  cardRows,
+  ENTITIES_ON_ACCOUNT,
+  NO_ENTITIES_ON_ACCOUNT,
+} from "@/features/subscription/lib/billing";
+import {
+  ACCOUNT_NOT_FOUND,
+  ACCOUNTS_LOAD_FAILED,
+  accountBilling,
+  accountWallet,
+  CARD_NOT_CHARGED,
+  DETAILS_SAVE,
+  NEW_BILLING_ACCOUNT,
+  NO_ACCOUNT_BODY,
+  NO_ACCOUNT_TITLE,
+  NO_CARD_FOR_ADDRESS,
+  OPEN_BILLING_ACCOUNT,
+  SAVE_BILLING_ACCOUNT,
+} from "@/features/subscription/lib/billingAccounts";
+import { NO_ACCOUNT_FOR_CARD } from "@/features/subscription/api/payerPortal";
+import { CARD_NOT_FOUND } from "@/features/subscription/hooks/useCardForm";
 import { BILLING } from "@/features/subscription/lib/paths";
 import {
   ADD_BILLING_ACCOUNT,
@@ -78,9 +101,7 @@ describe("one billing account per payer", () => {
   it("the one account is offered a card when it has none to charge", () => {
     expect(renewableAccount(ONE_NO_CARD, NEXORA, { needCard: true })?.id).toBe(OLDEST.id);
     expect(renewableAccount(ONE, NEXORA, { needCard: true })).toBeNull();
-    expect(NO_CARD_FOR_TRIAL).toBe(
-      "That billing account has no card to charge yet. Add a card to it.",
-    );
+    expect(NO_CARD_FOR_TRIAL).toBe("There's no card to charge yet. Add a card first.");
   });
 
   it("asked which account pays, with one that can: the card it is charged to, read only", async () => {
@@ -172,7 +193,7 @@ describe("one billing account per payer", () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
-  it("a payer with no account still opens one", () => {
+  it("a payer with no account still opens one - as Add card", () => {
     render(
       <AccountPickerDialog
         data={NONE}
@@ -184,7 +205,93 @@ describe("one billing account per payer", () => {
       />,
     );
 
-    expect(screen.getByRole("dialog", { name: "New billing account" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Add card" })).toBeInTheDocument();
+    expect(screen.queryByText(/billing account/i)).toBeNull();
+  });
+
+  it("handed several accounts, the sheet is still ONE card - the company's own", async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    const second = ACCOUNTS.accounts[1];
+    const { targets } = nominationChoice(ACCOUNTS, NEXORA);
+    render(
+      <AccountPickerDialog
+        data={ACCOUNTS}
+        currentId={second.id}
+        targets={targets}
+        onConfirm={onConfirm}
+        onCardAdded={vi.fn()}
+        onOpened={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const sheet = screen.getByRole("dialog", { name: "Payment method" });
+    expect(within(sheet).queryByRole("radio")).toBeNull();
+    expect(within(sheet).queryByRole("button", { name: /billing account/i })).toBeNull();
+    expect(within(sheet).queryByText(/billing account/i)).toBeNull();
+    // The company's own account's card - not the oldest's.
+    expect(sheet.querySelector("[data-charged-to]")).toHaveTextContent(
+      `ending in ${second.card?.last4}`,
+    );
+    const confirm = within(sheet).getByRole("button", { name: "Confirm" });
+    expect(confirm).toBeEnabled();
+    await user.click(confirm);
+    expect(onConfirm).toHaveBeenCalledWith(second.id);
+  });
+
+  it("asked only to SHOW the accounts (no targets), still one card and no list", () => {
+    render(
+      <AccountPickerDialog
+        data={ACCOUNTS}
+        currentId={null}
+        onConfirm={vi.fn()}
+        onOpened={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const sheet = screen.getByRole("dialog", { name: "Payment method" });
+    expect(within(sheet).queryByRole("radio")).toBeNull();
+    expect(sheet.querySelector("[data-charged-to]")).toHaveTextContent("Visa ending in 4121");
+  });
+
+  it("moving a company between accounts draws nothing", () => {
+    const { container } = render(
+      <MoveCompanyDialog
+        data={ACCOUNTS}
+        busy={false}
+        error={null}
+        onMove={vi.fn()}
+        onOpened={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("the words name the card, never a billing account", () => {
+    for (const text of [
+      NEW_BILLING_ACCOUNT,
+      SAVE_BILLING_ACCOUNT,
+      DETAILS_SAVE,
+      NO_ACCOUNT_TITLE,
+      NO_ACCOUNT_BODY,
+      OPEN_BILLING_ACCOUNT,
+      ACCOUNTS_LOAD_FAILED,
+      ACCOUNT_NOT_FOUND,
+      CARD_NOT_CHARGED,
+      NO_CARD_FOR_ADDRESS,
+      ENTITIES_ON_ACCOUNT,
+      NO_ENTITIES_ON_ACCOUNT,
+      BILLING_ACCOUNT,
+      NO_ACCOUNT_FOR_CARD,
+      CARD_NOT_FOUND,
+    ]) {
+      expect(text).not.toMatch(/billing account/i);
+    }
+    expect(NEW_BILLING_ACCOUNT).toBe("Add card");
+    expect(SAVE_BILLING_ACCOUNT).toBe("Save card");
   });
 
   it("08-A's card: the name is text, and clicking the card opens nothing", async () => {
@@ -212,7 +319,7 @@ describe("one billing account per payer", () => {
       />,
     );
 
-    const card = screen.getByRole("region", { name: "Billing account" });
+    const card = screen.getByRole("region", { name: "Payment method" });
     expect(within(card).queryByRole("button", { name: /Change billing account/ })).toBeNull();
     expect(within(card).queryByRole("button", { name: /Choose which billing account/ })).toBeNull();
     await user.click(within(card).getByText("Company A Limited"));
@@ -235,10 +342,10 @@ describe("one billing account per payer", () => {
     const { rerender } = render(
       <TransferAccountPicker {...props} targets={[{ account: OLDEST, block: null }]} />,
     );
-    expect(screen.queryByRole("button", { name: "New billing account" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add card" })).toBeNull();
 
     rerender(<TransferAccountPicker {...props} targets={[]} />);
-    expect(screen.getByRole("button", { name: "New billing account" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add card" })).toBeInTheDocument();
   });
 
   it("08-B: ONE card, no list, no badges, one button - Change card", async () => {

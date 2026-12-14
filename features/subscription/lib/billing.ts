@@ -28,6 +28,7 @@ import type {
 } from "@/features/subscription/api/payerPortal";
 
 import { utcDay } from "@/features/subscription/lib/subscriptionSummary";
+import { MULTI_BILLING_ACCOUNTS } from "@/features/subscription/lib/billingAccountRule";
 
 /**
  * What both pages read the account from: the payer, the billing anchor and every company.
@@ -52,8 +53,12 @@ export const PAYMENT_METHODS = "Payment Methods";
 export const ADD_PAYMENT_METHOD = "+ Add payment method";
 export const UPDATE_CARD = "Update card";
 export const INVOICE_HISTORY = "Invoice History";
-export const ENTITIES_ON_ACCOUNT = "Entities on this account";
-export const NO_ENTITIES_ON_ACCOUNT = "No entities are billed to this account yet.";
+export const ENTITIES_ON_ACCOUNT = MULTI_BILLING_ACCOUNTS
+  ? "Entities on this account"
+  : "Entities charged to this card";
+export const NO_ENTITIES_ON_ACCOUNT = MULTI_BILLING_ACCOUNTS
+  ? "No entities are billed to this account yet."
+  : "No entities are charged to this card yet.";
 export const NO_CARD = "No card saved";
 export const NO_CARD_BODY =
   "Trials keep running without one. A subscription cannot start, and nothing is charged, until a card is here.";
@@ -114,7 +119,7 @@ export const GO_TO_BILLING = "Go to payment details and invoices";
 export const OVERVIEW_BACK = "Back";
 export const NOTHING_TO_UPDATE = "Nothing needs your attention right now.";
 /** 08-A's card, named for what it is now that the eyebrow ("Payment Method") is gone. */
-export const BILLING_ACCOUNT = "Billing account";
+export const BILLING_ACCOUNT = MULTI_BILLING_ACCOUNTS ? "Billing account" : "Payment method";
 export const MANAGE_BILLING_DETAILS = "Manage Billing Details and Payment Methods";
 export const NEXT_BILLING_DATE = "Next Billing Date";
 export const CHANGE_BILLING_ACCOUNT = "Change billing account";

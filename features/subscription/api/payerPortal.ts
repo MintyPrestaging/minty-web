@@ -17,7 +17,10 @@
 
 import { ApiError, apiFetch, apiFetchBlob } from "@/lib/apiClient";
 import type { ModulePage } from "@/features/subscription/api/moduleSettings";
-import { oneAccountOnly } from "@/features/subscription/lib/billingAccountRule";
+import {
+  MULTI_BILLING_ACCOUNTS,
+  oneAccountOnly,
+} from "@/features/subscription/lib/billingAccountRule";
 
 // --- Subscriptions ------------------------------------------------------------
 
@@ -481,7 +484,9 @@ export type ConfirmedCard = PayerPaymentMethods & {
 };
 
 /** The API's own refusal of a card confirmed with no billing account to go on. */
-export const NO_ACCOUNT_FOR_CARD = "Choose a billing account for this card.";
+export const NO_ACCOUNT_FOR_CARD = MULTI_BILLING_ACCOUNTS
+  ? "Choose a billing account for this card."
+  : "Add your email for invoices, then save the card.";
 
 /**
  * Whether a confirm would put the card on an ACCOUNT: an account's id, or a company AND an email

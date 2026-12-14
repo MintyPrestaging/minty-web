@@ -38,22 +38,31 @@ export { MULTI_BILLING_ACCOUNTS };
 // --- Copy ---------------------------------------------------------------------------
 
 export const BILLING_ACCOUNTS = "Billing Accounts";
-export const NEW_BILLING_ACCOUNT = "New billing account";
+// ONE CARD (`MULTI_BILLING_ACCOUNTS` off, owner 2026-12-12): the payer has one card and never
+// sees the idea of a billing account - every word below that names one has its card wording.
+/** The form that opens the payer's first (one-card: only) account: one card, so "Add card". */
+export const NEW_BILLING_ACCOUNT = MULTI_BILLING_ACCOUNTS ? "New billing account" : "Add card";
 /** Told in the sheet when a card was saved on the account but could not become its card. */
-export const CARD_NOT_CHARGED =
-  "Your card was saved, but it couldn't be made the card this account charges. Set it as default on the account's page, then try again.";
+export const CARD_NOT_CHARGED = MULTI_BILLING_ACCOUNTS
+  ? "Your card was saved, but it couldn't be made the card this account charges. Set it as default on the account's page, then try again."
+  : "Your card was saved, but it couldn't be made the card you're charged to. Mind trying again?";
 
 /** The sheet's way to replace the expired card of the account a company is on (2026-12-03). */
 export function addCardTo(accountName: string): string {
   return `Add a card to ${accountName}`;
 }
 export const CHOOSE_ACCOUNT = "Choose which billing account to show";
-export const ACCOUNTS_LOAD_FAILED = "I couldn't load your billing accounts.";
-export const NO_ACCOUNT_TITLE = "No billing account yet";
-export const NO_ACCOUNT_BODY =
-  "A billing account is the company invoices are addressed to and the card it pays with. Open one to add cards and see its invoices.";
-export const OPEN_BILLING_ACCOUNT = "Open a billing account";
-export const ACCOUNT_NOT_FOUND = "That billing account couldn't be found.";
+export const ACCOUNTS_LOAD_FAILED = MULTI_BILLING_ACCOUNTS
+  ? "I couldn't load your billing accounts."
+  : "I couldn't load your card.";
+export const NO_ACCOUNT_TITLE = MULTI_BILLING_ACCOUNTS ? "No billing account yet" : "No card yet";
+export const NO_ACCOUNT_BODY = MULTI_BILLING_ACCOUNTS
+  ? "A billing account is the company invoices are addressed to and the card it pays with. Open one to add cards and see its invoices."
+  : "Add the card every entity you pay for is charged to. Your invoices will show here.";
+export const OPEN_BILLING_ACCOUNT = MULTI_BILLING_ACCOUNTS ? "Open a billing account" : "Add card";
+export const ACCOUNT_NOT_FOUND = MULTI_BILLING_ACCOUNTS
+  ? "That billing account couldn't be found."
+  : "Your card couldn't be found.";
 export const NO_CARD_TO_CHARGE = "No card it can charge";
 export const PAYMENT_FAILED_CHIP = "Payment failed";
 /** "Change billing account", step 1 and step 2. */
@@ -73,7 +82,7 @@ export const MOVE_FAILED = "That didn't go through. Mind trying again?";
  */
 export const NO_CARD_FOR_TRIAL = MULTI_BILLING_ACCOUNTS
   ? "That billing account has no card to charge yet. Choose one with a card, or open a new billing account."
-  : "That billing account has no card to charge yet. Add a card to it.";
+  : "There's no card to charge yet. Add a card first.";
 /** 08-C. */
 // Kept in an import-free module so the e2e specs can name them: this file pulls in
 // `@minty/shared` (TypeScript source), which Playwright cannot load from node_modules.
@@ -81,12 +90,15 @@ import { ADDRESS_UNAVAILABLE, TOO_LONG } from "./billingAccountWords";
 export { ADDRESS_UNAVAILABLE, TOO_LONG };
 
 export const DETAILS_TITLE = "Update Billing Information";
-export const SAVE_BILLING_ACCOUNT = "Save billing account";
+export const SAVE_BILLING_ACCOUNT = MULTI_BILLING_ACCOUNTS ? "Save billing account" : "Save card";
 /** "Add a card to …"'s Save: the account exists, only the card is new. */
 export const SAVE_CARD = "Save card";
+/** 08-C's Save: the details, not a card - one card per payer, there is no account to name. */
+export const DETAILS_SAVE = MULTI_BILLING_ACCOUNTS ? "Save billing account" : "Save";
 export const DETAILS_SAVE_FAILED = "That didn't save. Mind trying again?";
-export const NO_CARD_FOR_ADDRESS =
-  "This account has no card to keep an address on. Add a card to it first.";
+export const NO_CARD_FOR_ADDRESS = MULTI_BILLING_ACCOUNTS
+  ? "This account has no card to keep an address on. Add a card to it first."
+  : "There's no card to keep an address on. Add a card first.";
 /** The sheet (onboarding's `BillingSheet`): the card flags on a row, and 01-J's name. */
 export const CARD_EXPIRED_FLAG = "Expired";
 export const CARD_EXPIRING_FLAG = "Expiring soon";

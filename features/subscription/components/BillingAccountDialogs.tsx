@@ -191,9 +191,13 @@ export function AccountPickerDialog({
   // payer's one account, there is nothing to choose - the sheet says what will be charged,
   // "Charged to Visa ending in 4242", read only, with "Change card" ("Add card" with none), and
   // Confirm. The card form replaces the card (the server detaches the old one), then the change
-  // the sheet was asked for carries on, on it (`onCardAdded`).
-  const oneCard = !MULTI_BILLING_ACCOUNTS && targets !== undefined && data.accounts.length === 1;
-  const cardOn = oneCard && onCardAdded ? { account: rows[0].account, onAdded: onCardAdded } : null;
+  // the sheet was asked for carries on, on it (`onCardAdded`). With the switch off this is the
+  // ONLY sheet whatever reaches it (2026-12-14): asked to show accounts (no `targets`), or handed
+  // more than one, it shows the one the company is on (`currentId`), else the first - never a
+  // list, never "New billing account". With none, the form below opens as "Add card".
+  const oneCard = !MULTI_BILLING_ACCOUNTS && rows.length > 0;
+  const oneRow = oneCard ? (rows.find((r) => r.account.id === currentId) ?? rows[0]) : null;
+  const cardOn = oneRow && onCardAdded ? { account: oneRow.account, onAdded: onCardAdded } : null;
 
   const carded = cardOn ?? renew;
   if (carding && carded) {
@@ -236,8 +240,8 @@ export function AccountPickerDialog({
     );
   }
 
-  if (oneCard) {
-    const { account, block } = rows[0];
+  if (oneRow) {
+    const { account, block } = oneRow;
     return (
       <SheetFrame
         size="list"
@@ -278,8 +282,8 @@ export function AccountPickerDialog({
         <div className={SHEET_SINGLE}>
           <button
             type="button"
-            onClick={() => picked && onConfirm(picked)}
-            disabled={busy || !pickable}
+            onClick={() => onConfirm(account.id)}
+            disabled={busy || block !== null}
             aria-busy={busy || undefined}
             className={`${SHEET_PRIMARY} min-w-[130px]`}
           >
@@ -427,6 +431,10 @@ export function MoveCompanyDialog({
   const companies = useMemo(() => movableCompanies(data), [data]);
   const company = companies.find((c) => c.entityId === entityId) ?? null;
   const targets = useMemo(() => (company ? moveTargets(data, company) : []), [data, company]);
+
+  // One card per payer: there is no other account to move a company to (2026-12-14) - whoever
+  // opens this draws nothing.
+  if (!MULTI_BILLING_ACCOUNTS) return null;
 
   if ((step === "form" || sheet.opened) && company) {
     return (
