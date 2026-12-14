@@ -35,7 +35,7 @@
  */
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ApiError } from "@/lib/apiClient";
 
@@ -128,7 +128,8 @@ export type UseSubscriptionRequestsResult = {
   cancelAddAccount: () => void;
   busy: boolean;
   actionError: string | null;
-  accept: () => Promise<void>;
+  /** Confirm. With no card to bill it asks for one first, then carries on once it is saved. */
+  accept: (accountId?: string) => Promise<void>;
   decline: () => Promise<void>;
   reload: () => void;
   backToList: () => void;
@@ -367,12 +368,21 @@ export function useSubscriptionRequests({
     setAccountId(id);
     setStep("review");
   }, []);
+  // Set when Confirm was pressed with no card: the card sheet was opened BY Confirm, so once a
+  // card is saved the acceptance carries on instead of asking for Confirm again.
+  const resumeAccept = useRef(false);
+  const acceptRef = useRef<(accountId?: string) => Promise<void>>(() => Promise.resolve());
   const cardAdded = useCallback((id: string, accounts: BillingAccounts) => {
     setCompany((c) => (c ? { ...c, accounts } : c));
     setAccountId(id);
     setStep("review");
+    if (resumeAccept.current) {
+      resumeAccept.current = false;
+      void acceptRef.current(id);
+    }
   }, []);
   const backToReview = useCallback(() => {
+    resumeAccept.current = false;
     setActionError(null);
     setStep("review");
   }, []);
@@ -404,12 +414,19 @@ export function useSubscriptionRequests({
     );
   }, []);
 
-  const accept = useCallback(async () => {
-    const chosen = reviewed?.account ?? null;
+  const accept = useCallback(async (accountOverride?: string) => {
+    const chosenId = accountOverride ?? reviewed?.account?.id ?? null;
     // Before anyone confirms the company's billing, accepting only makes this person its
     // subscriber (owner, 2026-11-13): no account, no module choice - the whole company moves.
     const unconfirmed = row?.billing_confirmed === false;
-    if (!row || busy || row.blockers.length > 0 || (!chosen && !unconfirmed)) return;
+    if (!row || busy || row.blockers.length > 0) return;
+    if (!chosenId && !unconfirmed) {
+      // No card to bill: Confirm opens the Add card sheet instead of being shut.
+      resumeAccept.current = true;
+      setActionError(null);
+      setStep("payment");
+      return;
+    }
     const taking = reviewed?.taking ?? [];
     const offered = reviewed?.offered ?? [];
     setBusy(true);
@@ -421,9 +438,9 @@ export function useSubscriptionRequests({
       await respondToTransfer(
         row.id,
         true,
-        unconfirmed || !chosen
+        unconfirmed || !chosenId
           ? {}
-          : { codes: chose ? taking : undefined, billingGroupId: chosen.id },
+          : { codes: chose ? taking : undefined, billingGroupId: chosenId },
       );
       router.push(
         `${PORTAL.subscriptions}?entity=${encodeURIComponent(row.entity_id)}&transferred=1`,
@@ -434,6 +451,9 @@ export function useSubscriptionRequests({
       setBusy(false);
     }
   }, [row, busy, router, reviewed]);
+  useEffect(() => {
+    acceptRef.current = accept;
+  }, [accept]);
 
   const decline = useCallback(async () => {
     if (!row || busy) return;

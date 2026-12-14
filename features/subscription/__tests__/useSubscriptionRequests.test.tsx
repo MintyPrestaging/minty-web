@@ -178,6 +178,37 @@ describe("useSubscriptionRequests", () => {
     expect(posts).toEqual([]);
   });
 
+  it("Confirm with no card opens the card sheet; a saved card carries the acceptance on", async () => {
+    serve([INCOMING_REQUEST], {}, RECIPIENT_NO_ACCOUNTS);
+    const { result } = renderHook(() => useSubscriptionRequests({ today: TODAY }));
+    await waitFor(() => expect(result.current.reviewed?.viewStatus).toBe("ready"));
+    await act(() => result.current.accept());
+    expect(result.current.step).toBe("payment");
+    expect(posts).toEqual([]);
+
+    await act(() => result.current.cardAdded("acc-new", RECIPIENT_ACCOUNTS));
+    await waitFor(() =>
+      expect(posts).toEqual([
+        {
+          path: "/api/me/subscriptions/transfer/respond",
+          body: { transfer: "t-1", accept: true, billing_group_id: "acc-new" },
+          entity: null,
+        },
+      ]),
+    );
+  });
+
+  it("closing the card sheet opened by Confirm changes nothing, and a later card does not accept", async () => {
+    serve([INCOMING_REQUEST], {}, RECIPIENT_NO_ACCOUNTS);
+    const { result } = renderHook(() => useSubscriptionRequests({ today: TODAY }));
+    await waitFor(() => expect(result.current.reviewed?.viewStatus).toBe("ready"));
+    await act(() => result.current.accept());
+    act(() => result.current.backToReview());
+    expect(result.current.step).toBe("review");
+    await act(() => result.current.cardAdded("acc-new", RECIPIENT_ACCOUNTS));
+    expect(posts).toEqual([]);
+  });
+
   it("New billing account opens the sheet in place; the account it opens comes back picked", async () => {
     serve([INCOMING_REQUEST], {}, RECIPIENT_NO_ACCOUNTS);
     const { result } = renderHook(() => useSubscriptionRequests({ today: TODAY }));

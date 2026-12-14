@@ -430,7 +430,7 @@ describe("SubscriptionRequestsScreen", () => {
     ]);
   });
 
-  it("07-D with no billing account: Confirm waits, and New billing account opens the sheet over the offer", async () => {
+  it("07-D with no billing account: Confirm stays ready and opens the account sheet, and New billing account opens the sheet over the offer", async () => {
     serve({
       "GET /api/me/subscriptions/transfers": { transfers: [INCOMING_REQUEST] },
       "GET /api/me/billing/accounts": RECIPIENT_NO_ACCOUNTS,
@@ -446,10 +446,14 @@ describe("SubscriptionRequestsScreen", () => {
     await within(panel).findByText(NEEDS_ACCOUNT);
     expect(
       within(review).getByRole("button", { name: "Confirm Subscription Transfer" }),
-    ).toBeDisabled();
+    ).toBeEnabled();
 
-    await userEvent.click(within(panel).getByRole("button", { name: "Add a billing account" }));
-    const accounts = screen.getByRole("region", { name: "Billing Accounts" });
+    // Confirm with nothing to bill opens the sheet; closing it changes nothing.
+    await userEvent.click(
+      within(review).getByRole("button", { name: "Confirm Subscription Transfer" }),
+    );
+    const accounts = await screen.findByRole("region", { name: "Billing Accounts" });
+    expect(push).not.toHaveBeenCalled();
     await userEvent.click(within(accounts).getByRole("button", { name: "New billing account" }));
     // The billing-account sheet, in place: the offer is still there under it.
     expect(await screen.findByRole("dialog", { name: "New billing account" })).toBeInTheDocument();

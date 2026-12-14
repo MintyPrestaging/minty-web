@@ -183,7 +183,7 @@ describe("one billing account per payer", () => {
     expect(within(sheet).queryByRole("button", { name: "New billing account" })).toBeNull();
   });
 
-  it("the one account with no card: Confirm shut, and Add card offered", async () => {
+  it("the one account with no card: Confirm stays ready and opens Add card", async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();
     const { targets, picked } = nominationChoice(ONE_NO_CARD, NEXORA, { needCard: true });
@@ -201,8 +201,33 @@ describe("one billing account per payer", () => {
     );
 
     const sheet = screen.getByRole("dialog", { name: "Payment method" });
-    expect(within(sheet).getByRole("button", { name: "Confirm" })).toBeDisabled();
+    expect(within(sheet).getByRole("button", { name: "Confirm" })).toBeEnabled();
     await user.click(within(sheet).getByRole("button", { name: "Add card" }));
+    expect(screen.getByRole("dialog", { name: "Add card" })).toBeInTheDocument();
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("Confirm with no card opens the Add card form, not onConfirm", async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    const { targets, picked } = nominationChoice(ONE_NO_CARD, NEXORA, { needCard: true });
+    render(
+      <AccountPickerDialog
+        data={ONE_NO_CARD}
+        currentId={picked}
+        targets={targets}
+        renewable={renewableAccount(ONE_NO_CARD, NEXORA, { needCard: true })}
+        onCardAdded={vi.fn()}
+        onConfirm={onConfirm}
+        onOpened={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Payment method" })).getByRole("button", {
+        name: "Confirm",
+      }),
+    );
     expect(screen.getByRole("dialog", { name: "Add card" })).toBeInTheDocument();
     expect(onConfirm).not.toHaveBeenCalled();
   });

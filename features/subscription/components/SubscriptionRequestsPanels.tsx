@@ -150,7 +150,7 @@ export function IncomingRequestReview({
   onAccept: () => void;
   onDecline: () => void;
 }) {
-  const { row, view, viewStatus, card, account, shown, offered, taking } = reviewed;
+  const { row, view, viewStatus, card, shown, offered, taking } = reviewed;
   const blocked = row.blockers.length > 0;
   // Nobody has confirmed the company's billing (owner, 2026-11-13): accepting only makes this
   // person its subscriber, so there is no account to choose and no module to drop.
@@ -373,7 +373,7 @@ export function IncomingRequestReview({
           <button
             type="button"
             onClick={onAccept}
-            disabled={busy || blocked || (!unconfirmed && account === null) || undated !== null}
+            disabled={busy || blocked || undated !== null}
             aria-busy={busy || undefined}
             className="h-[56px] rounded-2xl bg-action-primary text-lg font-semibold text-action-on-primary hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >

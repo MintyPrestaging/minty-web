@@ -75,8 +75,8 @@ export const UNCONFIRMED_NOTE =
   "Nobody has confirmed billing for this entity yet, so nothing is charged. You'll confirm its billing when you activate its subscription.";
 
 export const NEEDS_ACCOUNT = MULTI_BILLING_ACCOUNTS
-  ? "Choose or open a billing account to take this over. Nothing is charged until you confirm."
-  : "Add a card to take this over. Nothing is charged until you confirm.";
+  ? "You'll be asked to choose or open a billing account when you confirm. Nothing is charged until you confirm."
+  : "You'll be asked to add a card when you confirm. Nothing is charged until you confirm.";
 /** 07-E: the panel's title and the line under it. */
 export const TRANSFER_ACCOUNTS_LEAD = "Choose the billing account that pays for this entity.";
 /** 07-D's link beside the card when there is no account to bill yet. */

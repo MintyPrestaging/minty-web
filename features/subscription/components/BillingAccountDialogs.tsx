@@ -285,8 +285,10 @@ export function AccountPickerDialog({
         <div className={SHEET_SINGLE}>
           <button
             type="button"
-            onClick={() => onConfirm(account.id)}
-            disabled={busy || block !== null}
+            // No card is never a shut button: Confirm opens the Add card form, and the saved
+            // card carries the change on (`onCardAdded`).
+            onClick={() => (cardOn ? setCarding(true) : onConfirm(account.id))}
+            disabled={busy || (block !== null && !cardOn)}
             aria-busy={busy || undefined}
             className={`${SHEET_PRIMARY} min-w-[130px]`}
           >

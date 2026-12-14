@@ -1321,8 +1321,10 @@ payer's money does not cover, and the subscription moves.
   - **A person with no billing account can be offered a company.** Being asked is not being
     charged, so the API's offer-time card refusal is gone (2026-09-24); the requirement lives at
     the accept, where the money is. 07-D says so rather than leaving it to a refused POST —
-    "Choose or open a billing account to take this over. Nothing is charged until you confirm."
-    (`NEEDS_ACCOUNT`) — and _Confirm Subscription Transfer_ is held until there is one. Only
+    "You'll be asked to choose or open a billing account when you confirm. Nothing is charged until you confirm."
+    (`NEEDS_ACCOUNT`) — and _Confirm Subscription Transfer_ stays enabled (owner, 2026-12-14): with no
+    card it opens the Add card sheet, and once a card is saved the acceptance carries on with it
+    (the new card is the account's default); closing the sheet changes nothing. Only
     claimed once the accounts have actually been read.
   - **New billing account stays on this screen.** It used to leave for the billing page (§15),
     then (until 2026-10-01) mounted a bare card form here that saved a card to no account; it now
