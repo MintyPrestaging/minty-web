@@ -1457,7 +1457,7 @@ schema change), which 08-C writes.
   payer picks 50 or 100 (on a phone each invoice is a card - number, amount, paid date, then PDF,
   csv and Retry payment as 44px buttons; the table from `sm`, one markup), with the range and the way back and on; the invoices are their own
   read, so turning a page never re-reads the accounts. Amber with "Due
-  Immediately" and a **Payment Failed** chip when THIS account is in dunning or a company on it
+  Immediately" (no _Payment Failed_ chip since 2026-12-14, the user) when THIS account is in dunning or a company on it
   is past due (**08-K**) - and then the card it charges has a **red-outlined _Update card_**
   (the card to fix, `cardNeedsUpdate`; an expired card's is red too, a spare stays grey), and a
   declined invoice's **whole row is red** with **"Failed 26 Jul"** under Paid date (the day it
@@ -1638,7 +1638,7 @@ schema change), which 08-C writes.
     the date, and **Amount** is the API's `failed_bill` - the account's declined (open and
     uncollectible) invoices added up, e.g. "HKD 3,013.34" - with no "(estimated)" and nothing
     of the next renewal; "—" when there is none to add up (an API older than the field). The
-    separate "Due Immediately" line under the amount went; the _Payment Failed_ chip stays.
+    separate "Due Immediately" line under the amount went; the _Payment Failed_ chip went too (the user, 2026-12-14).
     The overview's card (08-A) says the same: its **Next Billing Date** reads "Due Immediately"
     (red) while the account is past due (the user, 2026-12-12).
     Laid out to fit that wider pair: a phone stacks each label over its value, and the cat

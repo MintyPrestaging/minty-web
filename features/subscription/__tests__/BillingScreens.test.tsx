@@ -227,7 +227,7 @@ describe("the billing page", () => {
     // A payment on it failed (08-K): the bill is due now, and the amount is what failed -
     // not the next renewal's estimate, and not its date.
     expect(next).toHaveTextContent(/Next Bill Date\s*Due Immediately\s*Amount\s*HKD 3,013\.34/);
-    expect(next).toHaveTextContent("Payment Failed");
+    expect(next).not.toHaveTextContent(/Payment Failed/i); // no chip (the user, 2026-12-14)
     expect(next).not.toHaveTextContent("(estimated)");
     expect(next).not.toHaveTextContent("HKD 960");
     expect(next).not.toHaveTextContent("28 Sep 2026");

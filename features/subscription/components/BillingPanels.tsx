@@ -250,15 +250,8 @@ export function NextBillingCard({
             )}
           </dd>
         </dl>
-        {/* Which companies failed is the overview's line (08-A); here the block only
-            says that the account owes something now. */}
-        {next.failed && (
-          <div className="mt-4 flex flex-col items-start gap-3">
-            <span className="rounded-lg bg-status-danger-bg px-5 py-2 text-[15px] font-semibold text-status-danger-ink">
-              {PAYMENT_FAILED}
-            </span>
-          </div>
-        )}
+        {/* No "Payment Failed" chip here (the user, 2026-12-14): "Due Immediately" in red
+            already says it; which companies failed is the overview's line (08-A). */}
       </div>
       {/* The third column, from a desktop up: the whole block's height, centred, against the
           right edge. */}
