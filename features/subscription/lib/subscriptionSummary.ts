@@ -488,7 +488,11 @@ export function buildSummaryView(
     // of the subscription, so the current block prices what is CONFIRMED - the API's own future,
     // whatever the ticks say - with "Above charge applicable after trial period." under it.
     const confirmedTrial = f.converting.length > 0 && cancelling.length === 0;
-    const current = confirmedTrial ? forecast(page, today).after : f.now;
+    const confirmed = confirmedTrial ? forecast(page, today) : null;
+    const current = confirmed ? confirmed.after : f.now;
+    // Whenever that confirmed set is the bundle (HKD 400), it reads Super Minty (the user, 2026-12-14).
+    const currentShown =
+      confirmed && isBundleSet(confirmed.future, page) ? [bundleLine(page)] : currentLines;
     // Any free trial in the block says when the charge applies (the user, 2026-12-14: "every
     // time there is anything to do with free trial"), unless nothing is charged.
     const currentNote = confirmedTrial
@@ -513,7 +517,7 @@ export function buildSummaryView(
       current: {
         heading: "Current Subscription",
         lines:
-          currentLines.length > 0 ? currentLines : [{ name: NO_MODULE, tone: "none", tag: null }],
+          currentShown.length > 0 ? currentShown : [{ name: NO_MODULE, tone: "none", tag: null }],
         price: money(current.price),
         struck: current.struck !== null ? money(current.struck) : null,
         note: currentNote,

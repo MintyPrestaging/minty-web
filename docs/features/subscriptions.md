@@ -741,7 +741,8 @@ design's rules live (`buildSummaryView(page, entity, wallet, today, pending)`, `
   **A confirmed trial with nothing cancelling** (the user, 2026-12-14) is already part of the
   subscription: "Current Subscription" prices what is CONFIRMED — the API's `future`, e.g. Petty
   Cash (Active) + Payment Request (Free Trial) → HKD 400, the bundle, with the singles' HKD 560
-  struck — and says "Above charge applicable after trial period." under it (`TRIAL_CHARGE_AFTER`);
+  struck; whenever that confirmed set is the bundle its one line reads **Super Minty** (the
+  bundle's name, not the two modules) — and says "Above charge applicable after trial period." under it (`TRIAL_CHARGE_AFTER`);
   "Future Subscription" appears only while a tick is pending, as the amount it would be updated
   to (a confirmed trial unticked: HKD 280 confirmed now, "No modules selected" after). With a
   cancellation pending too, the panel keeps today's price and the Future card as above.

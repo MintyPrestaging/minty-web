@@ -270,16 +270,14 @@ describe("the panel", () => {
     expect(p.future).toBeNull();
   });
 
-  it("N42b: Petty Cash active, Payment Request's trial confirmed - the bundle as the current", () => {
+  // The user, 2026-12-14: whenever the current price is the bundle's, the line is Super Minty.
+  it("N42b: Petty Cash active, Payment Request's trial confirmed - Super Minty as the current", () => {
     const p = view("N42b").panel;
     expect(p.kind).toBe("changing");
     if (p.kind !== "changing") return;
     expect(p.current).toMatchObject({
       heading: "Current Subscription",
-      lines: [
-        { name: "Petty Cash", tone: "petty", tag: "(Active)" },
-        { name: "Payment Request", tone: "payment", tag: "(Free Trial)" },
-      ],
+      lines: [{ name: "Super Minty", tone: "bundle", tag: null }],
       price: "HKD\u00a0400",
       struck: "HKD\u00a0560",
       note: TRIAL_CHARGE_AFTER,
@@ -591,7 +589,11 @@ describe("a tick pending (05·B)", () => {
   it("N42b with Payment Request unticked - the confirmed bundle now, the amount to be updated after", () => {
     const v = withTicks("N42b", { PAYMENT_REQUEST: false });
     if (v.panel.kind !== "changing") throw new Error(v.panel.kind);
-    expect(v.panel.current).toMatchObject({ price: "HKD\u00a0400", note: TRIAL_CHARGE_AFTER });
+    expect(v.panel.current).toMatchObject({
+      lines: [{ name: "Super Minty", tone: "bundle", tag: null }],
+      price: "HKD\u00a0400",
+      note: TRIAL_CHARGE_AFTER,
+    });
     expect(v.panel.future).toMatchObject({
       heading: "Future Subscription",
       lines: [{ name: "Petty Cash", tag: "only" }],
