@@ -284,20 +284,29 @@ function PaymentMethodColumn({
   onChange: () => void;
 }) {
   return (
-    <div className="flex flex-col items-end text-right">
+    // The label stays left and the card sits on the right of the same row (the user,
+    // 2026-12-14: the card was placed under the label, overlapping). `flex-1` + `min-w` lets it
+    // share a row with the plan when there is room and take the whole row when it wraps.
+    <div className="flex min-w-[240px] flex-1 items-start justify-between gap-4">
       <p className="text-[15px] text-text-secondary">Payment method</p>
-      <span className="mt-[19px] mb-1 flex">
-        <CardBrandChip card={{ brand: payment.network, brand_label: payment.brand }} />
-      </span>
-      <p className="text-xl font-bold text-text-primary" data-payment-method>
-        {payment.label}
-      </p>
-      {/* "Change" moves the company to another of the payer's accounts. */}
-      {MULTI_BILLING_ACCOUNTS && (
-        <button type="button" onClick={onChange} className="text-[15px] text-quiet hover:underline">
-          Change
-        </button>
-      )}
+      <div className="flex flex-col items-end text-right">
+        <span className="mb-1 flex">
+          <CardBrandChip card={{ brand: payment.network, brand_label: payment.brand }} />
+        </span>
+        <p className="text-xl font-bold text-text-primary" data-payment-method>
+          {payment.label}
+        </p>
+        {/* "Change" moves the company to another of the payer's accounts. */}
+        {MULTI_BILLING_ACCOUNTS && (
+          <button
+            type="button"
+            onClick={onChange}
+            className="text-[15px] text-quiet hover:underline"
+          >
+            Change
+          </button>
+        )}
+      </div>
     </div>
   );
 }
