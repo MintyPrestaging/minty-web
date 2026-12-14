@@ -738,7 +738,11 @@ design's rules live (`buildSummaryView(page, entity, wallet, today, pending)`, `
   trial is not billable, so the price is HKD 0 while an unconfirmed trial is all that is alive
   ("No module selected"), and the amount box is greyed when nothing is charged. Nothing changing → one
   block ("Selected plan", the price, "No pending changes" — or, when nothing is charged (HKD 0),
-  "No active subscription"; neither bold, the user 2026-12-14). Something changing at the period end
+  "No active subscription"; neither bold, the user 2026-12-14). **Nothing confirmed → always that
+  block** (the user, 2026-12-14: "use this consistently"): while a tick is pending on a company
+  with nothing billed or confirmed (V21, a stopped trial ticked again), the top block is still
+  "Selected plan / No module selected / HKD 0 / No active subscription" — not "Current
+  Subscription" with "No additional charges…" — and the Future card and Confirm follow under it. Something changing at the period end
   — a cancellation pending, a trial that will convert — → "Current Subscription" (a billed module tagged "(Active)" or "(Cancellation in progress)", a confirmed trial untagged; the
   singles' sum struck through where the bundle price applies; "No additional charges will apply
   during the trial period." under a trial's HKD 0) and a white "Future Subscription" card (the

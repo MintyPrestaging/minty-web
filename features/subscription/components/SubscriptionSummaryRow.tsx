@@ -33,6 +33,8 @@ import { modulesPath } from "@/features/subscription/lib/paths";
 import {
   ACTIVATE_SUBSCRIPTION,
   CONFIRM_CHANGE,
+  NO_ACTIVE_SUBSCRIPTION,
+  SELECTED_PLAN,
   TRIAL_NOTICE,
   type Chip,
   type PendingChange,
@@ -361,6 +363,7 @@ function Block({
       )}
       <PriceBox price={block.price} struck={block.struck} greyed={block.greyed} />
       {block.note && <p className="text-[15px] text-text-muted">{block.note}</p>}
+      {block.status && <p className="text-center text-xl text-quiet">{block.status}</p>}
     </div>
   );
 }
@@ -420,7 +423,7 @@ function SummaryPanel({
           {/* Wraps: on a narrow panel the payment method drops below the plan. */}
           <div className="flex flex-wrap items-start justify-between gap-6">
             <div className="flex flex-col gap-3">
-              <p className="text-[15px] text-text-secondary">Selected plan</p>
+              <p className="text-[15px] text-text-secondary">{SELECTED_PLAN}</p>
               <PlanLines lines={view.panel.lines} />
             </div>
             {payment}
@@ -429,7 +432,7 @@ function SummaryPanel({
           {view.panel.note && <p className="text-[15px] text-text-muted">{view.panel.note}</p>}
           {/* Nothing charged reads "No active subscription", and neither line is bold (the user, 2026-12-14). */}
           <p className="text-center text-xl text-quiet">
-            {view.panel.greyed ? "No active subscription" : "No pending changes"}
+            {view.panel.greyed ? NO_ACTIVE_SUBSCRIPTION : "No pending changes"}
           </p>
         </>
       ) : (

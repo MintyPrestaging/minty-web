@@ -26,6 +26,7 @@ import {
   NO_MODULES,
   TRIAL_CHARGE_AFTER,
   TRIAL_NOTICE,
+  TRIAL_NO_CHARGE,
   buildSummaryView,
   type PendingTicks,
   type SummaryView,
@@ -288,6 +289,14 @@ describe("SubscriptionSummaryRow", () => {
     expect(pc).toHaveAttribute("data-ticked", "true");
     expect(within(pc).getByText("Adding")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: CONFIRM_CHANGE })).toBeInTheDocument();
+    // Nothing confirmed yet: the same block as nothing ticked, the future under it (2026-12-14).
+    const p = panel();
+    expect(within(p).getByText("Selected plan")).toBeInTheDocument();
+    expect(within(p).getByText("No module selected")).toBeInTheDocument();
+    expect(within(p).getByText("No active subscription")).not.toHaveClass("font-bold");
+    expect(within(p).queryByText(/Current Subscription/)).not.toBeInTheDocument();
+    expect(within(p).queryByText(TRIAL_NO_CHARGE)).not.toBeInTheDocument();
+    expect(within(p).getByText(/Future Subscription/)).toBeInTheDocument();
   });
 
   it("NX21a: unticking a confirmed trial - no chip, the trial now and nothing after", () => {

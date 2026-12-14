@@ -15,10 +15,11 @@ import {
 import { ENTITIES } from "@/features/subscription/__fixtures__/subscriptions";
 import type { ModulePage } from "@/features/subscription/api/moduleSettings";
 import {
+  NO_ACTIVE_SUBSCRIPTION,
   NO_MODULE,
   NO_MODULES,
+  SELECTED_PLAN,
   TRIAL_CHARGE_AFTER,
-  TRIAL_NO_CHARGE,
   buildSummaryView,
   forecast,
   longDate,
@@ -269,6 +270,7 @@ describe("the panel", () => {
       lines: [{ name: "Petty Cash", tone: "petty", tag: null }],
       price: "HKD\u00a0280",
       note: TRIAL_CHARGE_AFTER,
+      status: null,
     });
     expect(p.future).toBeNull();
   });
@@ -536,11 +538,16 @@ describe("a tick pending (05·B)", () => {
     expect(v.modules[0]).toMatchObject({ tick: "ticked", chip: "Adding", changed: true });
     expect(v.modules[0].view.live).toBe(true);
     if (v.panel.kind !== "changing") throw new Error(v.panel.kind);
-    // Nothing is committed until the change is confirmed: the trial is not named yet.
-    expect(v.panel.current).toMatchObject({
+    // Nothing is committed until the change is confirmed: the same block as nothing ticked
+    // (the user, 2026-12-14) - Selected plan, No module selected, HKD 0, No active subscription.
+    expect(v.panel.current).toEqual({
+      heading: SELECTED_PLAN,
       lines: [{ name: NO_MODULE, tone: "none", tag: null }],
       price: "HKD\u00a00",
-      note: TRIAL_NO_CHARGE,
+      struck: null,
+      note: null,
+      status: NO_ACTIVE_SUBSCRIPTION,
+      greyed: true,
     });
     expect(v.panel.future).toMatchObject({
       lines: [{ name: "Petty Cash", tag: "only" }],
@@ -652,7 +659,12 @@ describe("a tick pending (05·B)", () => {
     expect(again.modules[0]).toMatchObject({ tick: "ticked", chip: "Adding", changed: true });
     expect(again.pendingChange).toMatchObject({ code: "PETTY_CASH", seam: "resume" });
     if (again.panel.kind !== "changing") throw new Error(again.panel.kind);
-    expect(again.panel.current.lines).toEqual([{ name: NO_MODULE, tone: "none", tag: null }]);
+    expect(again.panel.current).toMatchObject({
+      heading: SELECTED_PLAN,
+      lines: [{ name: NO_MODULE, tone: "none", tag: null }],
+      note: null,
+      status: NO_ACTIVE_SUBSCRIPTION,
+    });
     expect(again.panel.future).toMatchObject({
       lines: [{ name: "Petty Cash", tag: "only" }],
       price: "HKD 280",

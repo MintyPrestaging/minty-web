@@ -106,6 +106,8 @@ export type SummaryBlock = {
   struck: string | null;
   /** "No additional charges will apply during the trial period." */
   note: string | null;
+  /** The centred line under the price: NO_ACTIVE_SUBSCRIPTION while nothing is confirmed. */
+  status: string | null;
   greyed: boolean;
 };
 
@@ -157,6 +159,10 @@ export const TRIAL_NO_CHARGE = "No additional charges will apply during the tria
 /** Under Current Subscription's price when a confirmed trial is in it (the user, 2026-12-14). */
 export const TRIAL_CHARGE_AFTER = "Above charge applicable after trial period.";
 export const NO_MODULE = "No module selected";
+/** The heading over what is selected while nothing changes - and while nothing is confirmed. */
+export const SELECTED_PLAN = "Selected plan";
+/** The centred line under HKD 0 when nothing is confirmed (the user, 2026-12-14; not bold). */
+export const NO_ACTIVE_SUBSCRIPTION = "No active subscription";
 export const NO_MODULES = "No modules selected";
 export const CONFIRM_CHANGE = "Confirm Subscription Change";
 /**
@@ -518,17 +524,33 @@ export function buildSummaryView(
     const showFuture = confirmedTrial
       ? changedCards.length > 0
       : future.length > 0 || billed.length > 0;
+    // Nothing confirmed and nothing cancelling: the same block as nothing ticked (the user,
+    // 2026-12-14: "use this consistently") - the future and Confirm still follow under it.
+    const nothingConfirmed = committed.length === 0 && cancelling.length === 0;
     panel = {
       kind: "changing",
-      current: {
-        heading: "Current Subscription",
-        lines:
-          currentLines.length > 0 ? currentLines : [{ name: NO_MODULE, tone: "none", tag: null }],
-        price: money(current.price),
-        struck: current.struck !== null ? money(current.struck) : null,
-        note: currentNote,
-        greyed: true,
-      },
+      current: nothingConfirmed
+        ? {
+            heading: SELECTED_PLAN,
+            lines: [{ name: NO_MODULE, tone: "none", tag: null }],
+            price: money(0),
+            struck: null,
+            note: null,
+            status: NO_ACTIVE_SUBSCRIPTION,
+            greyed: true,
+          }
+        : {
+            heading: "Current Subscription",
+            lines:
+              currentLines.length > 0
+                ? currentLines
+                : [{ name: NO_MODULE, tone: "none", tag: null }],
+            price: money(current.price),
+            struck: current.struck !== null ? money(current.struck) : null,
+            note: currentNote,
+            status: null,
+            greyed: true,
+          },
       future: showFuture
         ? {
             heading: "Future Subscription",
@@ -539,6 +561,7 @@ export function buildSummaryView(
             price: money(futurePrice.price),
             struck: null,
             note: null,
+            status: null,
             greyed: false,
           }
         : null,
