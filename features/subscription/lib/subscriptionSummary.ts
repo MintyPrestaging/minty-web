@@ -110,7 +110,7 @@ export type SummaryBlock = {
 };
 
 export type SummaryPanel =
-  | { kind: "simple"; lines: PlanLine[]; price: string; greyed: boolean }
+  | { kind: "simple"; lines: PlanLine[]; price: string; greyed: boolean; note: string | null }
   | { kind: "changing"; current: SummaryBlock; future: SummaryBlock | null };
 
 /**
@@ -473,6 +473,8 @@ export function buildSummaryView(
       lines: lines.length > 0 ? lines : [{ name: NO_MODULE, tone: "none", tag: null }],
       price: money(price),
       greyed: price === 0,
+      // Any free trial shown beside a charge says when that charge applies (the user, 2026-12-14).
+      note: trials.length > 0 && price > 0 ? TRIAL_CHARGE_AFTER : null,
     };
   } else {
     const currentLines: PlanLine[] =
@@ -487,10 +489,14 @@ export function buildSummaryView(
     // whatever the ticks say - with "Above charge applicable after trial period." under it.
     const confirmedTrial = f.converting.length > 0 && cancelling.length === 0;
     const current = confirmedTrial ? forecast(page, today).after : f.now;
+    // Any free trial in the block says when the charge applies (the user, 2026-12-14: "every
+    // time there is anything to do with free trial"), unless nothing is charged.
     const currentNote = confirmedTrial
       ? TRIAL_CHARGE_AFTER
-      : current.price === 0 && trials.length > 0
-        ? TRIAL_NO_CHARGE
+      : trials.length > 0
+        ? current.price === 0
+          ? TRIAL_NO_CHARGE
+          : TRIAL_CHARGE_AFTER
         : null;
     const futureLines: PlanLine[] =
       future.length > 0 && isBundleSet(future, page)

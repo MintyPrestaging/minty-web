@@ -416,6 +416,7 @@ function SummaryPanel({
             {payment}
           </div>
           <PriceBox price={view.panel.price} struck={null} greyed={view.panel.greyed} />
+          {view.panel.note && <p className="text-[15px] text-text-muted">{view.panel.note}</p>}
           <p className="text-center text-xl font-bold text-quiet">No pending changes</p>
         </>
       ) : (

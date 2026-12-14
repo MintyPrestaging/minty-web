@@ -189,6 +189,7 @@ describe("the panel", () => {
       lines: [{ name: NO_MODULE, tone: "none", tag: null }],
       price: "HKD\u00a00",
       greyed: true,
+      note: null,
     });
   });
 
@@ -209,6 +210,7 @@ describe("the panel", () => {
       lines: [{ name: "Super Minty", tone: "bundle", tag: null }],
       price: "HKD\u00a0400",
       greyed: false,
+      note: null,
     });
   });
 
@@ -285,12 +287,12 @@ describe("the panel", () => {
     expect(p.future).toBeNull();
   });
 
-  it("a confirmed trial beside a cancellation keeps today's price and the future", () => {
+  it("a confirmed trial beside a cancellation keeps today's price, the trial note and the future", () => {
     const base = SUMMARY_FIXTURES.N42b;
     const both: ModulePage = { ...base, cards: [SUMMARY_FIXTURES.M51.cards[0], base.cards[1]] };
     const p = view("N42b", both).panel;
     if (p.kind !== "changing") throw new Error(p.kind);
-    expect(p.current).toMatchObject({ price: "HKD\u00a0280", note: null });
+    expect(p.current).toMatchObject({ price: "HKD\u00a0280", note: TRIAL_CHARGE_AFTER });
     expect(p.future).toMatchObject({
       lines: [{ name: "Payment Request", tag: "only" }],
       price: "HKD\u00a0280",
