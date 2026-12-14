@@ -196,8 +196,11 @@ test.describe("transfers", () => {
       await page.route(`${SUBSCRIPTION_API_URL}/api/me/billing/accounts*`, (route) =>
         route.fulfill(json(RECIPIENT_ACCOUNTS)),
       );
-      await page.route(`${SUBSCRIPTION_API_URL}/api/entities/*/modules`, (route) =>
-        route.fulfill(json(SUMMARY_FIXTURES.M24)),
+      // The offered company is read THROUGH THE REQUEST (re-test 2026-12-14): its recipient may
+      // not be a member yet.
+      await page.route(
+        `${SUBSCRIPTION_API_URL}/api/me/subscriptions/transfers/*/company`,
+        (route) => route.fulfill(json(SUMMARY_FIXTURES.M24)),
       );
       await handoff(page, creds(), "/subscription/subscriptions/incoming", { entity_id: "" });
       const review = body(page).getByRole("region", { name: "Transfer request" });
@@ -230,7 +233,9 @@ test.describe("transfers", () => {
       posts.push({ url: route.request().url(), body: route.request().postDataJSON() });
       return route.fulfill(json({ error: "not on this screen" }, 500));
     });
-    await page.route(`${SUBSCRIPTION_API_URL}/api/entities/*/modules`, (route) =>
+    // The offered company is read THROUGH THE REQUEST (re-test 2026-12-14): its recipient may
+    // not be a member yet.
+    await page.route(`${SUBSCRIPTION_API_URL}/api/me/subscriptions/transfers/*/company`, (route) =>
       route.fulfill(json(SUMMARY_FIXTURES.M24)),
     );
     await page.route(`${SUBSCRIPTION_API_URL}/api/me/subscriptions/transfer/respond`, (route) => {
