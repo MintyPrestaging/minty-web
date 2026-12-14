@@ -87,15 +87,26 @@ describe("TransferSubscriptionScreen", () => {
     await screen.findByRole("heading", { level: 2, name: "Company B Limited" });
     const picker = screen.getByRole("region", { name: "Select new subscriber" });
     expect(within(picker).getByText(/SELECT NEW SUBSCRIBER FOR THIS ENTITY/)).toBeInTheDocument();
-    const harry = within(picker).getByRole("radio", { name: /Harry Kim/ });
-    expect(harry).toBeDisabled();
-    expect(harry).toBeChecked();
+    // The current subscriber is never a choice: no radio on their row, even among several
+    // (the user, 2026-12-14) - only the others have one.
+    expect(within(picker).queryByRole("radio", { name: /Harry Kim/ })).toBeNull();
+    expect(within(picker).getByText("Harry Kim")).toBeInTheDocument();
     expect(within(picker).getByText("Current")).toBeInTheDocument();
+    expect(within(picker).getAllByRole("radio")).toHaveLength(
+      SUBSCRIBER_OPTIONS.candidates.length - 1,
+    );
+    expect(
+      within(picker)
+        .getAllByRole("radio")
+        .some((r) => (r as HTMLInputElement).checked),
+    ).toBe(false);
     const request = within(picker).getByRole("button", { name: "Request transfer" });
+    expect(request).toBeDisabled();
+    // Clicking the current subscriber's row picks nothing.
+    await userEvent.click(within(picker).getByText("Harry Kim"));
     expect(request).toBeDisabled();
     await userEvent.click(within(picker).getByRole("radio", { name: /Jiwon Kim/ }));
     expect(request).toBeEnabled();
-    expect(harry).not.toBeChecked();
     expect(screen.getByText(/You are still responsible for/)).toHaveTextContent(
       /paid up until \d{1,2} \w+ \d{4}\./,
     );
@@ -104,7 +115,7 @@ describe("TransferSubscriptionScreen", () => {
   });
 
   // The user, 2026-12-14: the current payer alone is nothing to pick - no radio on a lone row
-  // (several rows keep theirs, the current payer's disabled, as above).
+  // (and none on theirs among several, as above).
   it("07-A: the current payer alone - no radio, Request transfer stays off", async () => {
     serve({
       "GET /api/me/subscriptions/subscriber-options": {

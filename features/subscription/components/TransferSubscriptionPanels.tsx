@@ -87,9 +87,13 @@ function CandidateRow({
       )}
     </>
   );
-  if (!pickable) {
+  // The current subscriber is never a choice, so their row has no radio - alone or among
+  // several (the user, 2026-12-14). Among several, a blank the radio's size keeps the names in
+  // one column with the rows below.
+  if (!pickable || current) {
     return (
       <div className="flex items-center gap-3 rounded-lg border border-border-default bg-surface-card px-4 py-3">
+        {pickable && <span aria-hidden="true" className="size-5 flex-none" />}
         {details}
       </div>
     );
@@ -100,18 +104,17 @@ function CandidateRow({
         selected
           ? "border-border-selected bg-state-selected"
           : "border-border-default bg-surface-card hover:bg-surface-sunk"
-      } ${current ? "cursor-default" : ""}`}
+      }`}
     >
       <input
         type="radio"
         name="subscriber"
         value={person.id}
         checked={selected}
-        disabled={current}
         onChange={onSelect}
         // The app's drawn radio (as AccountSheet and AiGrantDialog), never the browser's: a
         // native control tinted with accent-color is darkened by Chrome (the user, 2026-12-03).
-        className="size-5 flex-none cursor-pointer appearance-none rounded-full border-2 border-border-default bg-surface-card transition-[border-color,border-width] duration-150 checked:border-[6px] checked:border-border-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus disabled:cursor-default disabled:opacity-60"
+        className="size-5 flex-none cursor-pointer appearance-none rounded-full border-2 border-border-default bg-surface-card transition-[border-color,border-width] duration-150 checked:border-[6px] checked:border-border-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus"
       />
       {details}
     </label>

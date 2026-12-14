@@ -91,7 +91,8 @@ test.describe("transfers", () => {
 
     await expect(body(page).getByRole("heading", { level: 1 })).toHaveText("Transfer Subscription");
     const picker = body(page).getByRole("region", { name: "Select new subscriber" });
-    await expect(picker.getByRole("radio", { name: /Harry Kim/ })).toBeDisabled();
+    // The current subscriber's row has no radio, even among several (the user, 2026-12-14).
+    await expect(picker.getByRole("radio", { name: /Harry Kim/ })).toHaveCount(0);
     await expect(picker.getByText("Current")).toBeVisible();
     const request = picker.getByRole("button", { name: "Request transfer" });
     await expect(request).toBeDisabled();
