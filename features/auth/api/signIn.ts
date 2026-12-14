@@ -204,18 +204,6 @@ export async function readNotices(flash: string): Promise<SignInNotice[]> {
   return Array.isArray(answer.notices) ? (answer.notices as SignInNotice[]) : [];
 }
 
-export type EmailSwitch = { toEmail: string; youEmail: string };
-
-/**
- * An email link opened while someone else is signed in (`/login/switch?m=`): the address it was
- * sent to and the one signed in, read from accounts-api's parked choice (`GET /auth/switch`).
- * Lapsed or used: the refusal's sentence (404).
- */
-export async function readSwitch(m: string): Promise<EmailSwitch> {
-  const answer = await call(`/auth/switch?m=${encodeURIComponent(m)}`);
-  return { toEmail: String(answer.to_email ?? ""), youEmail: String(answer.you_email ?? "") };
-}
-
 /**
  * Whether the invitee still owes the Terms. Keyed on the invite token (a secret bound to one
  * address), sent in the body - in a query string it landed in every access log. Anything but an

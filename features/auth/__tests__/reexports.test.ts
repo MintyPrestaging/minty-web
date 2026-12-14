@@ -34,11 +34,10 @@ const REEXPORT = /^export \{ \w+ as default \} from "@\/features\/auth";\n?$/;
 describe("app/login and app/signup are re-exports only", () => {
   const files = [...walk(join(ROOT, "app", "login")), ...walk(join(ROOT, "app", "signup"))];
 
-  it("has the sign-in page, the code's page, the email switch and sign-up", () => {
+  it("has the sign-in page, the code's page and sign-up", () => {
     expect(files.map(rel).sort()).toEqual([
       "app/login/confirm/page.tsx",
       "app/login/page.tsx",
-      "app/login/switch/page.tsx",
       "app/signup/page.tsx",
     ]);
   });

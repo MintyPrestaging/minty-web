@@ -13,7 +13,6 @@ import { Suspense, useState } from "react";
 import { readArrival } from "@/features/auth/lib/arrival";
 import { ConfirmScreen } from "@/features/auth/routes/ConfirmScreen";
 import { LoginScreen } from "@/features/auth/routes/LoginScreen";
-import { SwitchScreen } from "@/features/auth/routes/SwitchScreen";
 
 function LoginContent({ signup }: { signup?: boolean }) {
   const params = useSearchParams();
@@ -33,19 +32,6 @@ export function SignUpPage() {
   return (
     <Suspense>
       <LoginContent signup />
-    </Suspense>
-  );
-}
-
-function SwitchContent() {
-  const params = useSearchParams();
-  return <SwitchScreen choice={(params.get("m") ?? "").trim()} />;
-}
-
-export function LoginSwitchPage() {
-  return (
-    <Suspense>
-      <SwitchContent />
     </Suspense>
   );
 }
