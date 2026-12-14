@@ -21,7 +21,7 @@
  */
 
 import Image from "next/image";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { Icon } from "@/components/ui/Icon";
 
@@ -39,6 +39,7 @@ import {
   type PlanLine,
   type SummaryBlock,
   type SummaryModule,
+  type SummaryPayment,
   type SummaryView,
 } from "@/features/subscription/lib/subscriptionSummary";
 
@@ -269,15 +270,66 @@ export function PriceBox({
   );
 }
 
-function Block({ block, card }: { block: SummaryBlock; card?: boolean }) {
+/**
+ * The card the company is charged to, its network's mark above it in the white chip every card
+ * wears (the user, 2026-11-25), as the handover summary's (07-D), and the way to change it.
+ */
+function PaymentMethodColumn({
+  payment,
+  onChange,
+}: {
+  payment: SummaryPayment;
+  onChange: () => void;
+}) {
+  return (
+    <div className="flex flex-col items-end text-right">
+      <p className="text-[15px] text-text-secondary">Payment method</p>
+      <span className="mt-[19px] mb-1 flex">
+        <CardBrandChip card={{ brand: payment.network, brand_label: payment.brand }} />
+      </span>
+      <p className="text-xl font-bold text-text-primary" data-payment-method>
+        {payment.label}
+      </p>
+      {/* "Change" moves the company to another of the payer's accounts; one card per
+          subscriber (`MULTI_BILLING_ACCOUNTS` off) it is "Change card", the one card
+          every entity is charged to (ClickUp z941ac58vx). */}
+      <button type="button" onClick={onChange} className="text-[15px] text-quiet hover:underline">
+        {MULTI_BILLING_ACCOUNTS ? "Change" : "Change card"}
+      </button>
+    </div>
+  );
+}
+
+function Block({
+  block,
+  card,
+  aside,
+}: {
+  block: SummaryBlock;
+  card?: boolean;
+  /** Drawn beside the heading and plan (the payment method), dropping below on a narrow panel. */
+  aside?: ReactNode;
+}) {
+  const plan = (
+    <>
+      <p className="text-[15px] text-text-secondary">{block.heading}</p>
+      <PlanLines lines={block.lines} />
+    </>
+  );
   return (
     <div
       className={`flex flex-col gap-4 ${
         card ? "rounded-xl bg-surface-card p-5 shadow-[0px_2px_8px_0px_rgba(0,0,0,0.1)]" : ""
       }`}
     >
-      <p className="text-[15px] text-text-secondary">{block.heading}</p>
-      <PlanLines lines={block.lines} />
+      {aside ? (
+        <div className="flex flex-wrap items-start justify-between gap-6">
+          <div className="flex flex-col gap-4">{plan}</div>
+          {aside}
+        </div>
+      ) : (
+        plan
+      )}
       <PriceBox price={block.price} struck={block.struck} greyed={block.greyed} />
       {block.note && <p className="text-[15px] text-text-muted">{block.note}</p>}
     </div>
@@ -318,6 +370,12 @@ function SummaryPanel({
   onActivate: (change: PendingChange) => void;
 }) {
   const changing = view.panel.kind === "changing";
+  // The card on file shows in either form of the panel (the user, 2026-12-14: a confirmed
+  // trial's "changing" panel had lost it).
+  const payment =
+    view.paymentMethod && !readOnly ? (
+      <PaymentMethodColumn payment={view.paymentMethod} onChange={onChangePaymentMethod} />
+    ) : null;
   return (
     <section
       aria-label="Subscription Summary"
@@ -335,41 +393,14 @@ function SummaryPanel({
               <p className="text-[15px] text-text-secondary">Selected plan</p>
               <PlanLines lines={view.panel.lines} />
             </div>
-            {view.paymentMethod && !readOnly && (
-              <div className="flex flex-col items-end text-right">
-                <p className="text-[15px] text-text-secondary">Payment method</p>
-                {/* The network's mark above the card it names, in the white chip every card
-                    wears (the user, 2026-11-25), as the handover summary's (07-D). */}
-                <span className="mt-[19px] mb-1 flex">
-                  <CardBrandChip
-                    card={{
-                      brand: view.paymentMethod.network,
-                      brand_label: view.paymentMethod.brand,
-                    }}
-                  />
-                </span>
-                <p className="text-xl font-bold text-text-primary" data-payment-method>
-                  {view.paymentMethod.label}
-                </p>
-                {/* "Change" moves the company to another of the payer's accounts; one card per
-                    subscriber (`MULTI_BILLING_ACCOUNTS` off) it is "Change card", the one card
-                    every entity is charged to (ClickUp z941ac58vx). */}
-                <button
-                  type="button"
-                  onClick={onChangePaymentMethod}
-                  className="text-[15px] text-quiet hover:underline"
-                >
-                  {MULTI_BILLING_ACCOUNTS ? "Change" : "Change card"}
-                </button>
-              </div>
-            )}
+            {payment}
           </div>
           <PriceBox price={view.panel.price} struck={null} greyed={view.panel.greyed} />
           <p className="text-center text-xl font-bold text-quiet">No pending changes</p>
         </>
       ) : (
         <>
-          <Block block={view.panel.current} />
+          <Block block={view.panel.current} aside={payment} />
           {view.panel.future && <Block block={view.panel.future} card />}
         </>
       )}

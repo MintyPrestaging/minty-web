@@ -744,7 +744,9 @@ design's rules live (`buildSummaryView(page, entity, wallet, today, pending)`, `
   (`PlanLines`, one `data-plan-line` row per module). The transfer review's summary (07-D, §14)
   draws its own lines and keeps its tag row under them, by the user's call.
 - **The payment method** shows when a card is nominated for the company (`nominated_id` on the
-  entity route - its billing ACCOUNT's card): "Visa 4121" and _Change_ → the **"Billing
+  entity route - its billing ACCOUNT's card), in either form of the panel: beside "Selected
+  plan", or beside "Current Subscription" while something is changing (the user, 2026-12-14: a
+  confirmed trial's row had lost it): "Visa 4121" and _Change_ → the **"Billing
   Accounts" sheet as a move of this company alone** (2026-09-29, the user's call; the same
   sheet Confirm Subscription Change opens, §13): the account it is on reads "Billed here now"
   and cannot be picked, the rows the API would refuse are disabled with their reason, nothing is

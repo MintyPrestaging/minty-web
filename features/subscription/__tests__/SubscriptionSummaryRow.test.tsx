@@ -298,6 +298,27 @@ describe("SubscriptionSummaryRow", () => {
     expect(within(p).getByRole("button", { name: CONFIRM_CHANGE })).toBeInTheDocument();
   });
 
+  // The card on file shows whichever form the panel takes (the user, 2026-12-14: a confirmed
+  // trial's row - "changing" - had lost it while a suspended one kept it).
+  it.each(["N21a", "M45"] as const)(
+    "%s: something changing - the card on file sits beside Current Subscription",
+    async (frame) => {
+      const { on } = show(frame);
+      const p = panel();
+      expect(within(p).getByText(/Current Subscription/)).toBeInTheDocument();
+      expect(within(p).getByText("Payment method")).toBeInTheDocument();
+      expect(within(p).getByText("Visa 4121")).toBeInTheDocument();
+      expect(p.querySelector('[data-brand="visa"]')?.closest("[data-card-chip]")).not.toBeNull();
+      await userEvent.click(within(p).getByRole("button", { name: "Change" }));
+      expect(on.onChangePaymentMethod).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("something changing with no card nominated - no payment-method column", () => {
+    show("N21a", null);
+    expect(within(panel()).queryByText("Payment method")).not.toBeInTheDocument();
+  });
+
   it("the header strip closes the row; the panel under it does not", async () => {
     const { on } = show("M44");
 
