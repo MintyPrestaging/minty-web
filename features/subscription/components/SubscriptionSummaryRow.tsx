@@ -119,15 +119,15 @@ export function fromControl(e: { target: EventTarget | null }): boolean {
 /**
  * A row's company name, closed or open: a link to that company's module settings (the owner,
  * 2026-10-30). Every listed company is one the person pays for or is an admin or accountant of,
- * and each of them reads its module settings page, so every name links. An `<a>`, so `fromControl` keeps the row from toggling under it. It truncates itself (its
- * parent must not clip), and its padding, cancelled by the margin, makes a 44px tap target
+ * and each of them reads its module settings page, so every name links. An `<a>`, so `fromControl` keeps the row from toggling under it. It wraps, never truncates,
+ * so a long name is always readable (the user, 2026-12-14), and its padding, cancelled by the margin, makes a 44px tap target
  * without moving the row.
  */
 export function EntityNameLink({ entity }: { entity: PortalEntity }) {
   return (
     <a
       href={modulesPath(entity.entity_id, entity.entity_name)}
-      className="-my-2.5 block truncate rounded-md py-2.5 transition-colors hover:text-text-link focus-visible:text-text-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus"
+      className="-my-2.5 block rounded-md [overflow-wrap:anywhere] py-2.5 transition-colors hover:text-text-link focus-visible:text-text-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus"
     >
       {entity.entity_name}
     </a>
