@@ -39,9 +39,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ApiError } from "@/lib/apiClient";
 
-import { getModulePage, type ModulePage } from "@/features/subscription/api/moduleSettings";
+import type { ModulePage } from "@/features/subscription/api/moduleSettings";
 import {
   fetchBillingAccounts,
+  getOfferedCompany,
   listIncomingTransfers,
   respondToTransfer,
   type BillingAccount,
@@ -136,8 +137,14 @@ async function loadRequests(
   return { rows: await listIncomingTransfers(signal), today: null };
 }
 
+/**
+ * The request's company and the person's accounts. The company is read THROUGH THE REQUEST
+ * (`getOfferedCompany`), never the module page: the recipient may not be a member until the
+ * accept makes them one (invited with the transfer), and the module page answers a
+ * non-member 401 - which sent them back through sign-in before Accept could be pressed.
+ */
 async function loadCompany(
-  entityId: string,
+  transferId: string,
   fixture: string | null | undefined,
 ): Promise<{ page: ModulePage; accounts: BillingAccounts }> {
   if (process.env.NODE_ENV !== "production" && fixture) {
@@ -147,7 +154,10 @@ async function loadCompany(
       return { page: m.SUMMARY_FIXTURES.M24, accounts: t.RECIPIENT_ACCOUNTS };
     }
   }
-  const [page, accounts] = await Promise.all([getModulePage(entityId), fetchBillingAccounts()]);
+  const [page, accounts] = await Promise.all([
+    getOfferedCompany(transferId),
+    fetchBillingAccounts(),
+  ]);
   return { page, accounts };
 }
 
@@ -223,14 +233,13 @@ export function useSubscriptionRequests({
 
   // Its company: the cards as the open row draws them, and the person's own billing accounts.
   const rowId = row?.id ?? null;
-  const rowEntityId = row?.entity_id ?? null;
   useEffect(() => {
-    if (!rowId || !rowEntityId) return;
+    if (!rowId) return;
     let live = true;
     // Nothing is set here: until the answer lands, `reviewed` reads the company as loading.
     (async () => {
       try {
-        const loaded = await loadCompany(rowEntityId, fixture);
+        const loaded = await loadCompany(rowId, fixture);
         if (!live) return;
         setCompany({
           forId: rowId,
@@ -248,7 +257,7 @@ export function useSubscriptionRequests({
     return () => {
       live = false;
     };
-  }, [rowId, rowEntityId, fixture, generation]);
+  }, [rowId, fixture, generation]);
 
   const reviewed = useMemo((): ReviewedRequest | null => {
     if (!row) return null;

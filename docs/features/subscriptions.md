@@ -1177,8 +1177,11 @@ payer's money does not cover, and the subscription moves.
   a list to pick from (`?transfer=` picks one); a single one is reviewed at once.
 - **07-D "Transfer Subscription - Choose Modules"**, the request under review
   (`/api/me/subscriptions/transfers`): who asks and for which company, the company's two module
-  cards drawn as the module page draws them (the page model read with that company's
-  `X-Entity-Id`; the card shown is the billing account's chosen on 07-E), the Subscription Summary
+  cards drawn as the module page draws them (the page model read THROUGH THE REQUEST,
+  `getOfferedCompany` - `GET /api/me/subscriptions/transfers/{id}/company` - never the module
+  page itself: someone invited with the transfer is not a member until they accept, and the
+  module page answered them 401, which sent them back through sign-in (re-test 2026-12-14);
+  the card shown is the billing account's chosen on 07-E), the Subscription Summary
   panel with the plan and price (§11's builder), the **Billing account** column (renamed from
   "Payment method" 2026-10-01, the user: "rename in the app to use billing account"; the Figma
   frame still says Payment method) - the chosen account's name over its charged card (the

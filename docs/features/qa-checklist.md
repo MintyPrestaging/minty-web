@@ -337,6 +337,10 @@ pettycashv3.entity_module_subscription WHERE entity_id = '<id>';` — a confirme
       address lands on "Transfer requested"; the invitee gets ONE email, whose button signs them
       in with that address and lands on Subscription requests; accepting makes them admin and
       subscriber (the owner, 2026-12-12).
+- [ ] Someone invited with the transfer who is NOT in the entity yet: opening the request (from
+      the email and from Manage Subscriptions) shows the company's modules - no bounce to sign-in - and Confirm Subscription Transfer works; afterwards they are in the Users tab as an
+      approved admin AND the subscriber. Signed in as another address, the request isn't listed
+      and the email link says the transfer went to a different address (re-test 2026-12-14).
 - [ ] Every member is in the picker; a member below admin reads "<Role> · becomes admin on
       accepting", and is admin after accepting (unchanged after declining).
 - [ ] A recipient whose own payment is being collected can still be sent the request (no red

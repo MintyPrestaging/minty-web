@@ -61,8 +61,13 @@ describe("useSubscriptionRequests", () => {
       }
       if (url.pathname === "/api/me/subscriptions/transfers")
         return reply(200, { transfers: rows });
-      if (/^\/api\/entities\/[^/]+\/modules$/.test(url.pathname)) {
-        expect(new Headers(init?.headers).get("X-Entity-Id")).toBe("e-new-company");
+      // The module page is members-only, and the recipient need not be one yet (invited with
+      // the transfer): production answers it 401. The company is read through the offer.
+      if (/^\/api\/entities\/[^/]+\/modules$/.test(url.pathname))
+        return reply(401, { detail: "Unauthorized" });
+      const offered = url.pathname.match(/^\/api\/me\/subscriptions\/transfers\/([^/]+)\/company$/);
+      if (offered) {
+        expect(rows.map((r) => r.id)).toContain(offered[1]);
         return reply(200, SUMMARY_FIXTURES.M24);
       }
       if (url.pathname === "/api/me/billing/accounts") return reply(200, accounts);
@@ -84,6 +89,16 @@ describe("useSubscriptionRequests", () => {
     expect(result.current.requests).toEqual([]);
     expect(result.current.reviewed).toBeNull();
     expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("/modules"))).toBe(false);
+  });
+
+  it("not a member yet: the company is read through the offer, never the module page", async () => {
+    serve([{ ...INCOMING_REQUEST, joins_as_admin: true }]);
+    const { result } = renderHook(() => useSubscriptionRequests({ today: TODAY }));
+    await waitFor(() => expect(result.current.reviewed?.viewStatus).toBe("ready"));
+    const asked = fetchMock.mock.calls.map((c) => new URL(String(c[0])).pathname);
+    expect(asked).toContain(`/api/me/subscriptions/transfers/${INCOMING_REQUEST.id}/company`);
+    expect(asked.some((p) => p.startsWith("/api/entities/"))).toBe(false);
+    expect(result.current.reviewed?.view).not.toBeNull();
   });
 
   it("one request: reviewed at once - the company's cards, the account that will pay", async () => {

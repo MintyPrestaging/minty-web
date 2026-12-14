@@ -53,6 +53,9 @@ function serve(handlers: Record<string, unknown>) {
     if (key in handlers) return reply(200, handlers[key]);
     if (/^\/api\/entities\/[^/]+\/modules$/.test(url.pathname))
       return reply(200, SUMMARY_FIXTURES.M24);
+    // A request's company, read through the request (its recipient may not be a member).
+    if (/^\/api\/me\/subscriptions\/transfers\/[^/]+\/company$/.test(url.pathname))
+      return reply(200, SUMMARY_FIXTURES.M24);
     if (init?.method === "POST") return reply(200, { ok: true, message: "Done." });
     return reply(404, { error: "not_found" });
   });
@@ -226,7 +229,7 @@ describe("SubscriptionRequestsScreen", () => {
       if (url.pathname === "/api/me/subscriptions/transfers")
         return reply(200, { transfers: [INCOMING_REQUEST] });
       if (url.pathname === "/api/me/billing/accounts") return reply(200, RECIPIENT_ACCOUNTS);
-      if (/^\/api\/entities\/[^/]+\/modules$/.test(url.pathname))
+      if (/^\/api\/me\/subscriptions\/transfers\/[^/]+\/company$/.test(url.pathname))
         return reply(200, SUMMARY_FIXTURES.M24);
       return reply(404, { error: "not_found" });
     });

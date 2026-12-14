@@ -16,6 +16,7 @@
  */
 
 import { ApiError, apiFetch, apiFetchBlob } from "@/lib/apiClient";
+import type { ModulePage } from "@/features/subscription/api/moduleSettings";
 import { oneAccountOnly } from "@/features/subscription/lib/billingAccountRule";
 
 // --- Subscriptions ------------------------------------------------------------
@@ -357,6 +358,19 @@ export async function cancelTransfer(transferId: string): Promise<string> {
     json: { transfer: transferId },
   });
   return data?.message || "The handover request has been withdrawn.";
+}
+
+/**
+ * The company a request hands over, as its module page reads (07-D) - read THROUGH THE OFFER
+ * (re-test 2026-12-14). The module page itself is members-only, and someone invited with the
+ * transfer joins only by accepting it; this answers the recipient of an open offer, whoever
+ * they are in the company. A person-level route, so a refusal is an error here, never a
+ * re-handoff.
+ */
+export function getOfferedCompany(transferId: string): Promise<ModulePage> {
+  return apiFetch<ModulePage>(
+    `/api/me/subscriptions/transfers/${encodeURIComponent(transferId)}/company`,
+  );
 }
 
 export async function listIncomingTransfers(signal?: AbortSignal): Promise<IncomingTransfer[]> {
