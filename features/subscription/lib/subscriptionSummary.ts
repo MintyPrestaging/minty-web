@@ -360,8 +360,8 @@ function priceOf(cards: ModuleCard[], page: ModulePage): { price: number; struck
   return { price: sum, struck: null };
 }
 
-function bundleLine(page: ModulePage): PlanLine {
-  return { name: page.summary?.bundle_name || "Super Minty", tone: "bundle", tag: null };
+function bundleLine(page: ModulePage, tag: string | null = null): PlanLine {
+  return { name: page.summary?.bundle_name || "Super Minty", tone: "bundle", tag };
 }
 
 // ---- the forecast ----------------------------------------------------------------------------
@@ -457,51 +457,52 @@ export function buildSummaryView(
 
   // Today as the API says it, the future as the ticks say it - the API's own when none pends.
   const f = forecast(page, today, pending);
-  const { billed, trials, cancelling, future, changing } = f;
+  const { billed, trials, cancelling, converting, future, changing } = f;
   const changedCards = f.changed;
   const money = (n: number) => formatPrice(n, f.currency);
 
   let panel: SummaryPanel;
   if (!changing) {
+    // Only what will be paid is named (the user, 2026-12-14): with nothing changing no trial is
+    // confirmed, so a trial is no plan here - its card still says Trial.
     const lines: PlanLine[] =
       billed.length > 0 && isBundleSet(billed, page)
         ? [bundleLine(page)]
-        : [...billed.map((c) => line(c, null)), ...trials.map((c) => line(c, "(Free Trial)"))];
+        : billed.map((c) => line(c, null));
     const { price } = priceOf(billed, page);
     panel = {
       kind: "simple",
       lines: lines.length > 0 ? lines : [{ name: NO_MODULE, tone: "none", tag: null }],
       price: money(price),
       greyed: price === 0,
-      // Any free trial shown beside a charge says when that charge applies (the user, 2026-12-14).
-      note: trials.length > 0 && price > 0 ? TRIAL_CHARGE_AFTER : null,
+      note: null,
     };
   } else {
+    // The names follow the modules the amount does (the user, 2026-12-14): what will be paid -
+    // billed, or a CONFIRMED trial (the API's state, not the ticks). An unconfirmed trial is not
+    // named; its card still says Trial. The bundle is one line, "(Free Trial)" while any of it is.
+    const committed = [...billed, ...converting];
     const currentLines: PlanLine[] =
-      billed.length > 0 && isBundleSet(billed, page) && cancelling.length === 0
-        ? [bundleLine(page), ...trials.map((c) => line(c, "(Free Trial)"))]
+      cancelling.length === 0 && isBundleSet(committed, page)
+        ? [bundleLine(page, converting.length > 0 ? "(Free Trial)" : null)]
         : [
             ...billed.map((c) => line(c, winding(c) ? "(Cancellation in progress)" : "(Active)")),
-            ...trials.map((c) => line(c, "(Free Trial)")),
+            ...converting.map((c) => line(c, "(Free Trial)")),
           ];
     // A confirmed trial with nothing cancelling (the user, 2026-12-14): the trial is already part
     // of the subscription, so the current block prices what is CONFIRMED - the API's own future,
     // whatever the ticks say - with "Above charge applicable after trial period." under it.
     const confirmedTrial = f.converting.length > 0 && cancelling.length === 0;
-    const confirmed = confirmedTrial ? forecast(page, today) : null;
-    const current = confirmed ? confirmed.after : f.now;
-    // Whenever that confirmed set is the bundle (HKD 400), it reads Super Minty (the user, 2026-12-14).
-    const currentShown =
-      confirmed && isBundleSet(confirmed.future, page) ? [bundleLine(page)] : currentLines;
-    // Any free trial in the block says when the charge applies (the user, 2026-12-14: "every
-    // time there is anything to do with free trial"), unless nothing is charged.
+    const current = confirmedTrial ? forecast(page, today).after : f.now;
+    // A trial says when the charge applies (the user, 2026-12-14): "no additional charges" while
+    // nothing is charged, "after trial period" only when a confirmed trial is among what is.
     const currentNote = confirmedTrial
       ? TRIAL_CHARGE_AFTER
-      : trials.length > 0
-        ? current.price === 0
-          ? TRIAL_NO_CHARGE
-          : TRIAL_CHARGE_AFTER
-        : null;
+      : trials.length > 0 && current.price === 0
+        ? TRIAL_NO_CHARGE
+        : converting.length > 0
+          ? TRIAL_CHARGE_AFTER
+          : null;
     const futureLines: PlanLine[] =
       future.length > 0 && isBundleSet(future, page)
         ? [bundleLine(page)]
@@ -517,7 +518,7 @@ export function buildSummaryView(
       current: {
         heading: "Current Subscription",
         lines:
-          currentShown.length > 0 ? currentShown : [{ name: NO_MODULE, tone: "none", tag: null }],
+          currentLines.length > 0 ? currentLines : [{ name: NO_MODULE, tone: "none", tag: null }],
         price: money(current.price),
         struck: current.struck !== null ? money(current.struck) : null,
         note: currentNote,

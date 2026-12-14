@@ -214,11 +214,9 @@ describe("SubscriptionSummaryRow", () => {
     await userEvent.click(box);
     expect(on.onTick).toHaveBeenCalledWith("PETTY_CASH");
     const p = panel();
-    expect(within(p).getByText("Petty Cash")).toBeInTheDocument();
-    // Beside the name, on the same line - not under it (the user, 2026-09-28).
-    expect(lineOf(within(p).getByText("(Free Trial)"))).toHaveTextContent(
-      /^Petty Cash\s*\(Free Trial\)$/,
-    );
+    // An unconfirmed trial is not paid for, so the summary names nothing (the user, 2026-12-14).
+    expect(within(p).getByText("No module selected")).toBeInTheDocument();
+    expect(within(p).queryByText("(Free Trial)")).not.toBeInTheDocument();
     expect(within(p).getByText("HKD 0")).toBeInTheDocument();
     // Nothing charged: "No active subscription", not bold (the user, 2026-12-14).
     expect(within(p).getByText("No active subscription")).not.toHaveClass("font-bold");
@@ -310,6 +308,10 @@ describe("SubscriptionSummaryRow", () => {
     show("N42b");
     const p = panel();
     expect(within(p).getByText(/Current Subscription/)).toBeInTheDocument();
+    // Beside the name, on the same line - not under it (the user, 2026-09-28).
+    expect(lineOf(within(p).getByText("(Free Trial)"))).toHaveTextContent(
+      /^Super Minty\s*\(Free Trial\)$/,
+    );
     expect(within(p).getByText(/HKD\s400/)).toBeInTheDocument();
     expect(within(p).getByText(TRIAL_CHARGE_AFTER)).toBeInTheDocument();
     expect(within(p).queryByText(/Future Subscription/)).not.toBeInTheDocument();

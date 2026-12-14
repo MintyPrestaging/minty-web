@@ -193,11 +193,13 @@ describe("the panel", () => {
     });
   });
 
-  it("M21: a trial is the selected plan at HKD 0, tagged Free Trial", () => {
+  // The names follow the modules the price does (the user, 2026-12-14): an unconfirmed trial is
+  // not paid for, so it is no plan - its card still says Trial.
+  it("M21: an unconfirmed trial is no plan - No module selected at HKD 0", () => {
     const p = view("M21").panel;
     expect(p).toMatchObject({
       kind: "simple",
-      lines: [{ name: "Petty Cash", tone: "petty", tag: "(Free Trial)" }],
+      lines: [{ name: NO_MODULE, tone: "none", tag: null }],
       price: "HKD\u00a00",
       greyed: true,
     });
@@ -277,12 +279,45 @@ describe("the panel", () => {
     if (p.kind !== "changing") return;
     expect(p.current).toMatchObject({
       heading: "Current Subscription",
-      lines: [{ name: "Super Minty", tone: "bundle", tag: null }],
+      lines: [{ name: "Super Minty", tone: "bundle", tag: "(Free Trial)" }],
       price: "HKD\u00a0400",
       struck: "HKD\u00a0560",
       note: TRIAL_CHARGE_AFTER,
     });
     expect(p.future).toBeNull();
+  });
+
+  it("N22a with Payment Request unconfirmed - only Petty Cash is named, at its price", () => {
+    const base = SUMMARY_FIXTURES.N22a;
+    const one: ModulePage = { ...base, cards: [base.cards[0], SUMMARY_FIXTURES.M22.cards[1]] };
+    const p = view("N22a", one).panel;
+    if (p.kind !== "changing") throw new Error(p.kind);
+    expect(p.current).toMatchObject({
+      lines: [{ name: "Petty Cash", tone: "petty", tag: "(Free Trial)" }],
+      price: "HKD\u00a0280",
+      note: TRIAL_CHARGE_AFTER,
+    });
+  });
+
+  it("only Payment Request confirmed - only Payment Request is named", () => {
+    const base = SUMMARY_FIXTURES.N22a;
+    const one: ModulePage = { ...base, cards: [SUMMARY_FIXTURES.M22.cards[0], base.cards[1]] };
+    const p = view("N22a", one).panel;
+    if (p.kind !== "changing") throw new Error(p.kind);
+    expect(p.current).toMatchObject({
+      lines: [{ name: "Payment Request", tone: "payment", tag: "(Free Trial)" }],
+      price: "HKD\u00a0280",
+    });
+  });
+
+  it("N22a: both trials confirmed - one line, Super Minty (Free Trial), at the bundle price", () => {
+    const p = view("N22a").panel;
+    if (p.kind !== "changing") throw new Error(p.kind);
+    expect(p.current).toMatchObject({
+      lines: [{ name: "Super Minty", tone: "bundle", tag: "(Free Trial)" }],
+      price: "HKD\u00a0400",
+      note: TRIAL_CHARGE_AFTER,
+    });
   });
 
   it("a confirmed trial beside a cancellation keeps today's price, the trial note and the future", () => {
@@ -500,8 +535,9 @@ describe("a tick pending (05·B)", () => {
     expect(v.modules[0]).toMatchObject({ tick: "ticked", chip: "Adding", changed: true });
     expect(v.modules[0].view.live).toBe(true);
     if (v.panel.kind !== "changing") throw new Error(v.panel.kind);
+    // Nothing is committed until the change is confirmed: the trial is not named yet.
     expect(v.panel.current).toMatchObject({
-      lines: [{ name: "Petty Cash", tag: "(Free Trial)" }],
+      lines: [{ name: NO_MODULE, tone: "none", tag: null }],
       price: "HKD\u00a00",
       note: TRIAL_NO_CHARGE,
     });
@@ -590,7 +626,7 @@ describe("a tick pending (05·B)", () => {
     const v = withTicks("N42b", { PAYMENT_REQUEST: false });
     if (v.panel.kind !== "changing") throw new Error(v.panel.kind);
     expect(v.panel.current).toMatchObject({
-      lines: [{ name: "Super Minty", tone: "bundle", tag: null }],
+      lines: [{ name: "Super Minty", tone: "bundle", tag: "(Free Trial)" }],
       price: "HKD\u00a0400",
       note: TRIAL_CHARGE_AFTER,
     });
@@ -615,9 +651,7 @@ describe("a tick pending (05·B)", () => {
     expect(again.modules[0]).toMatchObject({ tick: "ticked", chip: "Adding", changed: true });
     expect(again.pendingChange).toMatchObject({ code: "PETTY_CASH", seam: "resume" });
     if (again.panel.kind !== "changing") throw new Error(again.panel.kind);
-    expect(again.panel.current.lines).toEqual([
-      { name: "Petty Cash", tone: "petty", tag: "(Free Trial)" },
-    ]);
+    expect(again.panel.current.lines).toEqual([{ name: NO_MODULE, tone: "none", tag: null }]);
     expect(again.panel.future).toMatchObject({
       lines: [{ name: "Petty Cash", tag: "only" }],
       price: "HKD 280",
