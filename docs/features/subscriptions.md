@@ -376,7 +376,7 @@ docs/features/company-settings.md). What is on it:
   unpaid past-due days in minor units) and reads "Subscription Suspended", as past-due does
   (owner, 2026-12-12); before it, such a card fell through to "Trial Expired"
   and its _Activate Subscription_ got a 409. Its tick's seam is `reactivate_ended`, chipped
-  "Restoring", and the shared Reactivate is drawn once for two ended cards (company-wide).
+  "Reactivate", and the shared Reactivate is drawn once for two ended cards (company-wide).
   A `pending_cancel` card that still owes unpaid past-due days (`arrears_owed` > 0, 2026-12-12)
   keeps its "Cancellation pending" look and _Resume Subscription_, but its tick's seam is
   `reactivate_ended` too: keeping it shows the quote (the unpaid days and the rest of the
@@ -711,8 +711,8 @@ design's rules live (`buildSummaryView(page, entity, wallet, today, pending)`, `
   still loading, and the read-only card the transfer review draws all pass no handler.
 - **A press is a change pending, not a request** (05·B). The box flips in place, the card takes
   the live fill if it is now ticked (a confirmed trial unticked loses it), and a chip under its
-  status names the change: **Adding** (a trial or an expired trial ticked), **Restoring**
-  (cancellation pending or suspended ticked), **Removing** (an active module unticked); a
+  status names the change: **Adding** (a trial or an expired trial ticked), **Reactivate**
+  (cancellation pending or suspended ticked; "Restoring" until the user, 2026-12-14), **Removing** (an active module unticked); a
   confirmed trial unticked shows none (the NX-frames: the trial simply stops). The panel takes
   the changing form at once — Current (what bills now) and Future (the modules ticked after the
   change — "Petty Cash only", the bundle when both survive, "No modules selected") — and a teal **Confirm

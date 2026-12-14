@@ -561,7 +561,7 @@ test.describe("manage subscriptions", () => {
     await expect(row.getByRole("region", { name: "Subscription Summary" })).toBeVisible();
     // The tick waits for the row's own read, then shows as any other pending change would.
     await expect(row.getByRole("checkbox", { name: "Payment Request subscription" })).toBeChecked();
-    await expect(row.locator("[data-chip]")).toHaveText("Restoring");
+    await expect(row.locator("[data-chip]")).toHaveText("Reactivate");
     await expect(row.getByRole("button", { name: "Confirm Subscription Change" })).toBeVisible();
     // Arriving asks nothing and posts nothing - the person confirms.
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -597,13 +597,13 @@ test.describe("manage subscriptions", () => {
     );
     await expect(body(page).locator("li[data-open]")).toHaveCount(1);
     // 05·B: a tick is a pending change, shown on the card and confirmed from the panel. Ticking
-    // the cancelling Payment Request = Restoring; the confirm button is the seam to its flow.
+    // the cancelling Payment Request = Reactivate; the confirm button is the seam to its flow.
     const opened = body(page).locator("li[data-open]");
     const restore = opened.getByRole("checkbox", { name: "Payment Request subscription" });
     // The whole card is that box's click target, not only the box.
     await opened.getByRole("article", { name: "Payment Request" }).click();
     await expect(restore).toBeChecked();
-    await expect(opened.locator("[data-chip]")).toHaveText("Restoring");
+    await expect(opened.locator("[data-chip]")).toHaveText("Reactivate");
     await opened.getByRole("article", { name: "Payment Request" }).click();
     await expect(restore).not.toBeChecked();
 
@@ -612,7 +612,7 @@ test.describe("manage subscriptions", () => {
     await expect(restore).toHaveAttribute("data-changed", "true");
     // 05·B-C: the panel calculates for a beat before the change shows.
     await expect(opened.getByRole("status")).toHaveText("Calculating....");
-    await expect(opened.locator("[data-chip]")).toHaveText("Restoring");
+    await expect(opened.locator("[data-chip]")).toHaveText("Reactivate");
     // A second press undoes it.
     await restore.click();
     await expect(restore).not.toBeChecked();
@@ -629,7 +629,7 @@ test.describe("manage subscriptions", () => {
     await expect(leave).toBeVisible();
     await leave.getByRole("button", { name: "Go Back" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(opened.locator("[data-chip]")).toHaveText("Restoring");
+    await expect(opened.locator("[data-chip]")).toHaveText("Reactivate");
     await opened.getByRole("button", { name: "Close Mino Market Limited" }).click();
     await page
       .getByRole("dialog", { name: "Leave without saving?" })
@@ -717,7 +717,7 @@ test.describe("manage subscriptions", () => {
     );
     await failed.getByRole("button", { name: "Done" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(opened.locator("[data-chip]")).toHaveText("Restoring");
+    await expect(opened.locator("[data-chip]")).toHaveText("Reactivate");
     expect(posts.filter((p) => p.url.endsWith("/renew"))).toHaveLength(0);
   });
 

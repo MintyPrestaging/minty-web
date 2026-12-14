@@ -291,7 +291,7 @@ describe("SubscriptionSummaryRow", () => {
     show("N21a", WALLET, { PETTY_CASH: false });
     const pc = screen.getByRole("article", { name: "Petty Cash" });
     expect(pc).toHaveAttribute("data-ticked", "false");
-    expect(within(pc).queryByText(/Adding|Removing|Restoring/)).not.toBeInTheDocument();
+    expect(within(pc).queryByText(/Adding|Removing|Reactivate/)).not.toBeInTheDocument();
     const p = panel();
     expect(within(p).getByText("(Free Trial)")).toBeInTheDocument();
     expect(within(p).queryByText(/Future Subscription/)).not.toBeInTheDocument();

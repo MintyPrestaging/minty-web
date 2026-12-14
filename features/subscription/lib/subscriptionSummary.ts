@@ -17,7 +17,7 @@
  * - each module has exactly one change from a given state: a card that is not ACTIVE can be
  *   ticked, an ACTIVE card unticked. A ticked card turns teal exactly like an active one, and
  *   the changed card carries a chip - Adding (a trial confirmed, an expired trial subscribed),
- *   Restoring (a cancellation resumed, a suspension reactivated), Removing (an active module
+ *   Reactivate (a cancellation resumed, a suspension reactivated), Removing (an active module
  *   cancelled); a confirmed trial unticked carries none (the NX-frames).
  * - "Billable" = ACTIVE or CANCELLATION_PENDING. The bundle (`summary.bundle_name`, its price)
  *   applies only when BOTH are billable; a trial is not billable, so the price is HKD 0 while a
@@ -77,7 +77,7 @@ export type TickSeam =
   | "reactivate_ended";
 
 /** The chip on a changed card (05·B). */
-export type Chip = "Adding" | "Removing" | "Restoring";
+export type Chip = "Adding" | "Removing" | "Reactivate";
 
 /** The ticks the person has changed and not yet confirmed: the tick they want per module. */
 export type PendingTicks = Partial<Record<ModuleCode, boolean>>;
@@ -294,7 +294,7 @@ export function tickOf(card: ModuleCard): { tick: TickState; seam: TickSeam | nu
 function chipOf(card: ModuleCard, wanted: boolean): Chip | null {
   if (wanted)
     return winding(card) || card.subscription_status === "past_due" || card.terminated
-      ? "Restoring"
+      ? "Reactivate"
       : "Adding";
   // Unticking: an active module is removed; a confirmed trial simply stops converting (no chip).
   return billable(card) ? "Removing" : null;

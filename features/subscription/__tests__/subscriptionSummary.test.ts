@@ -496,9 +496,9 @@ describe("a tick pending (05·B)", () => {
     expect(v.pendingChange?.seam).toBe("subscribe");
   });
 
-  it("V51 / V61: ticking a cancellation or a suspension - Restoring, confirm = resume / reactivate", () => {
+  it("V51 / V61: ticking a cancellation or a suspension - Reactivate, confirm = resume / reactivate", () => {
     const resumed = withTicks("M51", { PETTY_CASH: true });
-    expect(resumed.modules[0]).toMatchObject({ tick: "ticked", chip: "Restoring" });
+    expect(resumed.modules[0]).toMatchObject({ tick: "ticked", chip: "Reactivate" });
     expect(resumed.pendingChange?.seam).toBe("resume");
     if (resumed.panel.kind !== "changing") throw new Error(resumed.panel.kind);
     expect(resumed.panel.future).toMatchObject({
@@ -507,11 +507,11 @@ describe("a tick pending (05·B)", () => {
     });
 
     const restored = withTicks("M61", { PETTY_CASH: true });
-    expect(restored.modules[0]).toMatchObject({ tick: "ticked", chip: "Restoring" });
+    expect(restored.modules[0]).toMatchObject({ tick: "ticked", chip: "Reactivate" });
     expect(restored.pendingChange?.seam).toBe("reactivate");
   });
 
-  it("an ended paid module ticked - Restoring, confirm = reactivate_ended (quoted first)", () => {
+  it("an ended paid module ticked - Reactivate, confirm = reactivate_ended (quoted first)", () => {
     const base = SUMMARY_FIXTURES.M31;
     const ended: ModulePage = {
       ...base,
@@ -521,11 +521,11 @@ describe("a tick pending (05·B)", () => {
     expect(own.modules[0]).toMatchObject({ tick: "unticked", seam: "reactivate_ended" });
     expect(own.modules[0].view.status.text).toBe("Subscription Suspended");
     const v = buildSummaryView(ended, ENTITY, WALLET, TODAY, { PETTY_CASH: true });
-    expect(v.modules[0]).toMatchObject({ tick: "ticked", chip: "Restoring" });
+    expect(v.modules[0]).toMatchObject({ tick: "ticked", chip: "Reactivate" });
     expect(v.pendingChange?.seam).toBe("reactivate_ended");
   });
 
-  it("a cancellation that owes unpaid past-due days - Restoring, confirm = reactivate_ended (quoted first)", () => {
+  it("a cancellation that owes unpaid past-due days - Reactivate, confirm = reactivate_ended (quoted first)", () => {
     const base = SUMMARY_FIXTURES.M51;
     const owing: ModulePage = {
       ...base,
@@ -534,7 +534,7 @@ describe("a tick pending (05·B)", () => {
     const own = view("M51", owing);
     expect(own.modules[0]).toMatchObject({ tick: "unticked", seam: "reactivate_ended" });
     const v = buildSummaryView(owing, ENTITY, WALLET, TODAY, { PETTY_CASH: true });
-    expect(v.modules[0]).toMatchObject({ tick: "ticked", chip: "Restoring" });
+    expect(v.modules[0]).toMatchObject({ tick: "ticked", chip: "Reactivate" });
     expect(v.pendingChange?.seam).toBe("reactivate_ended");
   });
 

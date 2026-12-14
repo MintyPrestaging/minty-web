@@ -12,7 +12,7 @@
  * a `SummaryView` (`lib/subscriptionSummary.ts`); no card flag is read here.
  *
  * A checkbox press is a PENDING change (Figma 05·B): the card flips, carries a chip (Adding /
- * Removing / Restoring), the panel shows the subscription as it would be, and "Confirm
+ * Removing / Reactivate), the panel shows the subscription as it would be, and "Confirm
  * Subscription Change" hands the change to the hook - which asks first (Figma section 06's
  * modal), applies it and lands on its result (05·C). Nothing is posted from here.
  *
@@ -75,7 +75,7 @@ export type SummaryRowHandlers = {
 
 const CHIP: Record<Chip, string> = {
   Adding: "bg-status-info-bg text-status-info-ink",
-  Restoring: "bg-status-info-bg text-status-info-ink",
+  Reactivate: "bg-status-info-bg text-status-info-ink",
   Removing: "bg-status-warning-bg text-status-warning-ink",
 };
 
