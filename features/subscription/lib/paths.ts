@@ -72,22 +72,19 @@ export function overviewPath(accountId?: string | null): string {
  * NEW account is not a page: it is onboarding's sheet, over 08-A or 08-B.
  */
 export const BILLING = {
-  account: ({ id, entity }: { id?: string | null; entity?: string | null } = {}) =>
-    withParams(PORTAL.billing, { account: id, entity }),
+  // `charged`: what charging the amount due to the corrected default card did ("Change card").
+  account: ({
+    id,
+    entity,
+    charged,
+  }: { id?: string | null; entity?: string | null; charged?: string | null } = {}) =>
+    withParams(PORTAL.billing, { account: id, entity, charged }),
   // A card is added ON an account or not at all - so the account is not optional here.
   add: (accountId: string) => withParams(subscriptionPath("/billing/add"), { account: accountId }),
   edit: (paymentMethod: string, accountId?: string | null) =>
     withParams(subscriptionPath("/billing/edit"), { card: paymentMethod, account: accountId }),
   added: (paymentMethod: string, accountId?: string | null) =>
     withParams(PORTAL.billing, { account: accountId, added: paymentMethod }),
-  // One card per subscriber: "Change card" / "Add card" from anywhere - the payer's one account
-  // is found by the screen, and saving goes back to `entity`'s row, else to the billing page.
-  change: ({ entity }: { entity?: string | null } = {}) =>
-    withParams(subscriptionPath("/billing/add"), { entity }),
-  // The billing page after a change of card: `changed` = "card", or what charging the unpaid
-  // invoice to it did ("paid" / "failed" ...).
-  changed: (accountId: string | null, changed: string) =>
-    withParams(PORTAL.billing, { account: accountId, changed }),
   details: (accountId: string) =>
     withParams(subscriptionPath("/billing/details"), { account: accountId }),
 } as const;

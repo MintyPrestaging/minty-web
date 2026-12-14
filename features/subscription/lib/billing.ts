@@ -19,12 +19,14 @@
  */
 
 import type {
+  BillingAccount,
   InvoiceRow,
   PayerPaymentMethods,
   PayerSubscriptions,
   PortalEntity,
   PortalModule,
   SavedPaymentMethod,
+  SettleOutcome,
 } from "@/features/subscription/api/payerPortal";
 
 import { utcDay } from "@/features/subscription/lib/subscriptionSummary";
@@ -50,7 +52,7 @@ export const ESTIMATED = "(estimated)";
 export const DUE_IMMEDIATELY = "Due Immediately";
 export const PAYMENT_FAILED = "Payment Failed";
 export const PAYMENT_METHODS = "Payment Methods";
-export const ADD_PAYMENT_METHOD = "+ Add payment method";
+export const ADD_PAYMENT_METHOD = MULTI_BILLING_ACCOUNTS ? "+ Add payment method" : "+ Add card";
 export const UPDATE_CARD = "Update card";
 export const INVOICE_HISTORY = "Invoice History";
 export const ENTITIES_ON_ACCOUNT = MULTI_BILLING_ACCOUNTS
@@ -72,8 +74,9 @@ export const REMOVE_DEFAULT_TITLE = "Remove default card?";
 export const REMOVE_DEFAULT_TAIL =
   " is currently your default payment method. Another card will need to be selected as the default payment method before this card can be removed.";
 export const REMOVE_TITLE = "Remove this card?";
-export const REMOVE_BODY =
-  "It will be taken off your billing accounts. You can add it again later.";
+export const REMOVE_BODY = MULTI_BILLING_ACCOUNTS
+  ? "It will be taken off your billing accounts. You can add it again later."
+  : "It will be removed from your saved cards. You can add it again later.";
 /** 08-N / 08-S: what the page says when a card comes back from the Stripe form. */
 export const CARD_ADDED = "New Card added";
 export const CARD_ADDED_TAIL = "Successfully";
@@ -82,18 +85,66 @@ export const CARD_ADDED_NOT_DEFAULT = "This card is not your default payment met
 export const SET_AS_DEFAULT = "Set as default";
 export const ADD_CARD_TITLE = "Add Card Details";
 export const ADD_CARD_HEADING = "Add a payment method";
-// One card per subscriber (2026-12-12): the one button, and the card screen it opens.
+// One default card per subscriber, any number of saved cards (Rebecca, 2026-12-12; corrected
+// 2026-12-14): cards are managed on the Billing page only, and a card's "Change card" there
+// corrects ITS details (the name on it, a reissued expiry) - it never picks another card.
 export const CHANGE_CARD = "Change card";
 export const ADD_CARD = "Add card";
 export const PAYMENT_METHOD = "Payment method";
-export const CHANGE_CARD_NOTE =
-  "Every entity you pay for is charged to this card. Your old card is removed from Minty.";
-export const CHANGED_CARD: Record<string, string> = {
-  card: "Card changed. Every entity you pay for is charged to it from now.",
-  paid: "Card changed, and the payment due went through.",
-  failed: "Card changed, but the payment due didn't go through on it. Try another card.",
-};
-export const CHANGED_CARD_OTHER = "Card changed. The payment due will be retried on it.";
+export const DEFAULT_CHIP = "Default";
+/** Said wherever a card is about to become the default. */
+export const ALL_ENTITIES_ON_CARD = "All your entities will be charged to this card.";
+export const MAKE_DEFAULT_TITLE = "Make this your default card?";
+/** Correcting the DEFAULT card's details while the account owes asks this first. */
+export const CHARGE_DUE_TITLE = "Charge the amount due to this card?";
+
+/**
+ * The total a past-due account owes (08-B's "Due Immediately" figure, `failed_bill`: every
+ * declined invoice) - what making another card the default charges to it at once. Null when the
+ * account owes nothing, or the API gave no figure.
+ */
+export function amountDue(account: BillingAccount | null | undefined): string | null {
+  return account?.past_due ? (account.failed_bill?.amount ?? null) : null;
+}
+
+/** The confirm before a card becomes the default of an account that owes. */
+export function amountDueLine(amount: string): string {
+  return `If you confirm, the total amount due (${amount}) will be charged to this card.`;
+}
+
+/** What charging the amount due to the new default did (`retry` on the default-card answer). */
+export function defaultCardNotice(
+  retry: SettleOutcome | null | undefined,
+): { tone: "ok" | "error"; text: string } | null {
+  if (!retry) return null;
+  if (retry.status === "paid")
+    return { tone: "ok", text: "This card is your default now, and the amount due was paid." };
+  if (retry.status === "failed")
+    return {
+      tone: "error",
+      text: "This card is your default now, but the amount due didn't go through on it. Try another card.",
+    };
+  if (retry.status === "nothing_owed") return null;
+  return {
+    tone: "ok",
+    text: "This card is your default now. The amount due will be retried on it.",
+  };
+}
+
+/** What charging the amount due to the corrected default card did ("Change card" + Confirm;
+ * the edit screen hands it to the billing page as `?charged=<status>`). */
+export function chargedNotice(
+  status: string | null | undefined,
+): { tone: "ok" | "error"; text: string } | null {
+  if (!status || status === "nothing_owed") return null;
+  if (status === "paid") return { tone: "ok", text: "The amount due was paid on this card." };
+  if (status === "failed")
+    return {
+      tone: "error",
+      text: "The amount due didn't go through on this card. Try another card.",
+    };
+  return { tone: "ok", text: "The amount due will be retried on this card." };
+}
 export const EDIT_CARD_TITLE = "Edit Card Details";
 export const EDIT_CARD_HEADING = "Edit card details";
 export const EDIT_CARD_NOTE =

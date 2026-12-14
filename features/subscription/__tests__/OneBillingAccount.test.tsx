@@ -2,10 +2,14 @@
 // `MULTI_BILLING_ACCOUNTS` off. The multi-account screens stay pinned by the other files, which
 // turn it on. Here: a payer sees their oldest account only, is never offered another, never
 // picks when there is one answer, and is offered a card for the one account when it cannot pay.
-// AND ONE CARD (owner, 2026-12-12): 08-B shows the one card with "Change card", "Bill to" is the
-// cardholder, a change of plan says what it is "Charged to", and 07-D speaks of the card.
+// AND ONE DEFAULT CARD, ANY NUMBER OF SAVED CARDS (Rebecca, 2026-12-12; corrected 2026-12-14),
+// MANAGED ON THE BILLING PAGE ONLY: 08-B lists every saved card with the default marked, "+ Add
+// card", and "Set as default" / "Change card" (its details) / "Remove"; everywhere else the
+// default card is read only, with "Add card" only when there is none. On an account that owes,
+// making a card the default, or correcting the default's details, first says the amount due will
+// be charged to it. "Bill to" is the cardholder, and 07-D speaks of the card.
 
-import { render, screen, within } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -26,10 +30,16 @@ import {
   renewableAccount,
 } from "@/features/subscription/lib/billingAccounts";
 import { oneAccountOnly } from "@/features/subscription/lib/billingAccountRule";
-import { OneCardPanel } from "@/features/subscription/components/BillingPanels";
+import { PaymentMethodsPanel } from "@/features/subscription/components/BillingPanels";
+import { DefaultCardDialog } from "@/features/subscription/components/CardDialogs";
+import { useBillingPage } from "@/features/subscription/hooks/useBillingPage";
+import { useEditCard } from "@/features/subscription/hooks/useCardForm";
 import {
   BILLING_ACCOUNT,
+  cardMenu,
   cardRows,
+  chargedNotice,
+  defaultCardNotice,
   ENTITIES_ON_ACCOUNT,
   NO_ENTITIES_ON_ACCOUNT,
 } from "@/features/subscription/lib/billing";
@@ -49,12 +59,16 @@ import {
 } from "@/features/subscription/lib/billingAccounts";
 import { NO_ACCOUNT_FOR_CARD } from "@/features/subscription/api/payerPortal";
 import { CARD_NOT_FOUND } from "@/features/subscription/hooks/useCardForm";
-import { BILLING } from "@/features/subscription/lib/paths";
 import {
   ADD_BILLING_ACCOUNT,
   BILLING_ACCOUNT_LABEL,
   TRANSFER_CHARGE_NOTE,
 } from "@/features/subscription/lib/transfer";
+
+const nav = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: nav.push, replace: vi.fn(), back: vi.fn() }),
+}));
 
 vi.mock("@/features/subscription/components/CardCaptureForm", () => ({
   CardCaptureForm: () => <div data-testid="card-form" />,
@@ -63,7 +77,8 @@ vi.mock("@/features/subscription/components/CardCaptureForm", () => ({
 
 const OLDEST = ACCOUNTS.accounts[0]; // Company A Limited
 const ONE = { ...ACCOUNTS, accounts: [OLDEST] };
-const NO_CARD: BillingAccount = { ...OLDEST, card: null };
+const NO_CARD: BillingAccount = { ...OLDEST, card: null, cards: [], total: 0 };
+const MASTER = OLDEST.cards[1]; // a saved card, not the default
 const ONE_NO_CARD = { ...ACCOUNTS, accounts: [NO_CARD] };
 const NONE = { ...ACCOUNTS, accounts: [] };
 const NEXORA = "e-nexora-health-limited"; // on Company A
@@ -122,32 +137,31 @@ describe("one billing account per payer", () => {
 
     const sheet = screen.getByRole("dialog", { name: "Payment method" });
     expect(within(sheet).getByText("Charged to")).toBeInTheDocument();
-    expect(sheet.querySelector("[data-charged-to]")).toHaveTextContent("Visa ending in 4121");
+    expect(sheet.querySelector("[data-charged-to]")).toHaveTextContent("Visa 4121");
     // No account to choose, and none to open.
     expect(within(sheet).queryByRole("radio")).toBeNull();
     expect(within(sheet).queryByRole("button", { name: "New billing account" })).toBeNull();
-    expect(within(sheet).getByRole("button", { name: "Change card" })).toBeInTheDocument();
+    // Cards are managed on the Billing page only: no Change card, no picker, no Add card here.
+    expect(within(sheet).queryByRole("button", { name: "Change card" })).toBeNull();
+    expect(within(sheet).queryByRole("button", { name: "Add card" })).toBeNull();
+    expect(within(sheet).queryByRole("radio")).toBeNull();
     await user.click(within(sheet).getByRole("button", { name: "Confirm" }));
     expect(onConfirm).toHaveBeenCalledWith(OLDEST.id);
   });
 
-  it("Change card there opens the card form for the one account", async () => {
-    const user = userEvent.setup();
-    const { targets, picked } = nominationChoice(ONE, NEXORA);
-    render(
-      <AccountPickerDialog
-        data={ONE}
-        currentId={picked}
-        targets={targets}
-        onConfirm={vi.fn()}
-        onCardAdded={vi.fn()}
-        onOpened={vi.fn()}
-        onClose={vi.fn()}
-      />,
+  it("what charging the amount due did is said in words", () => {
+    expect(defaultCardNotice({ status: "paid" })?.text).toBe(
+      "This card is your default now, and the amount due was paid.",
     );
-
-    await user.click(screen.getByRole("button", { name: "Change card" }));
-    expect(screen.getByRole("dialog", { name: "Change card" })).toBeInTheDocument();
+    expect(defaultCardNotice({ status: "failed" })?.tone).toBe("error");
+    expect(defaultCardNotice(null)).toBeNull();
+    expect(chargedNotice("paid")).toEqual({
+      tone: "ok",
+      text: "The amount due was paid on this card.",
+    });
+    expect(chargedNotice("failed")?.tone).toBe("error");
+    expect(chargedNotice("nothing_owed")).toBeNull();
+    expect(chargedNotice(null)).toBeNull();
   });
 
   it("a refusal of that confirm is said on the sheet, with no new account", () => {
@@ -232,7 +246,7 @@ describe("one billing account per payer", () => {
     expect(within(sheet).queryByText(/billing account/i)).toBeNull();
     // The company's own account's card - not the oldest's.
     expect(sheet.querySelector("[data-charged-to]")).toHaveTextContent(
-      `ending in ${second.card?.last4}`,
+      `${second.card?.brand_label} ${second.card?.last4}`,
     );
     const confirm = within(sheet).getByRole("button", { name: "Confirm" });
     expect(confirm).toBeEnabled();
@@ -253,7 +267,7 @@ describe("one billing account per payer", () => {
 
     const sheet = screen.getByRole("dialog", { name: "Payment method" });
     expect(within(sheet).queryByRole("radio")).toBeNull();
-    expect(sheet.querySelector("[data-charged-to]")).toHaveTextContent("Visa ending in 4121");
+    expect(sheet.querySelector("[data-charged-to]")).toHaveTextContent("Visa 4121");
   });
 
   it("moving a company between accounts draws nothing", () => {
@@ -348,34 +362,194 @@ describe("one billing account per payer", () => {
     expect(screen.getByRole("button", { name: "Add card" })).toBeInTheDocument();
   });
 
-  it("08-B: ONE card, no list, no badges, one button - Change card", async () => {
+  it("08-B: every saved card, the default marked, + Add card", async () => {
     const user = userEvent.setup();
-    const onChange = vi.fn();
+    const onMenu = vi.fn();
+    const onAdd = vi.fn();
     const rows = cardRows(accountWallet(OLDEST));
     render(
-      <OneCardPanel
-        row={rows.find((r) => r.card.id === OLDEST.default_id) ?? null}
+      <PaymentMethodsPanel
+        rows={rows}
+        shown={rows}
+        expanded={false}
+        showMore={null}
         busy={false}
         actionError={null}
-        onChange={onChange}
+        menuFor={cardMenu}
+        onMenu={onMenu}
+        onToggle={vi.fn()}
+        onAdd={onAdd}
+        onPick={vi.fn()}
       />,
     );
 
-    const panel = screen.getByRole("region", { name: "Payment method" });
-    expect(panel).toHaveTextContent("Visa ending in 4121");
-    expect(within(panel).queryByRole("listitem")).toBeNull();
-    expect(panel).not.toHaveTextContent("Default");
-    expect(panel).not.toHaveTextContent("Saved");
-    expect(within(panel).queryByRole("button", { name: /Add payment method/ })).toBeNull();
-    expect(within(panel).getAllByRole("button")).toHaveLength(1);
-    await user.click(within(panel).getByRole("button", { name: "Change card" }));
-    expect(onChange).toHaveBeenCalledTimes(1);
+    const panel = screen.getByRole("region", { name: "Payment Methods" });
+    expect(panel.querySelectorAll("[data-card]")).toHaveLength(2);
+    expect(panel.querySelector(`[data-card="${OLDEST.default_id}"]`)).toHaveAttribute(
+      "data-chip",
+      "default",
+    );
+    await user.click(within(panel).getByRole("button", { name: "+ Add card" }));
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    // A saved card: Set as default, Change card (its details), and Remove.
+    await user.click(
+      within(panel).getByRole("button", { name: "Update card · Mastercard ending in 4651" }),
+    );
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
+      "Set as default",
+      "Change card",
+      "Remove",
+    ]);
+    await user.click(screen.getByRole("menuitem", { name: "Set as default" }));
+    expect(onMenu).toHaveBeenCalledWith(expect.objectContaining({ card: MASTER }), "set_default");
   });
 
   it("08-B with no card: Add card", () => {
-    render(<OneCardPanel row={null} busy={false} actionError={null} onChange={vi.fn()} />);
+    render(
+      <PaymentMethodsPanel
+        rows={[]}
+        shown={[]}
+        expanded={false}
+        showMore={null}
+        busy={false}
+        actionError={null}
+        menuFor={cardMenu}
+        onMenu={vi.fn()}
+        onToggle={vi.fn()}
+        onAdd={vi.fn()}
+        onPick={vi.fn()}
+      />,
+    );
 
     expect(screen.getByRole("button", { name: "Add card" })).toBeInTheDocument();
+  });
+
+  it("08-B: on an account that owes, Set as default asks first, with the amount due", async () => {
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/api/me/billing/accounts/default-card") {
+        return reply(200, {
+          ...ONE,
+          accounts: [{ ...OLDEST, default_id: MASTER.id, past_due: false, failed_bill: null }],
+          retry: { status: "paid", settled: ["in_1"] },
+        });
+      }
+      if (url.pathname === "/api/me/billing/accounts" && init?.method !== "POST") {
+        return reply(200, ONE);
+      }
+      return reply(200, { invoices: [], total: 0, page: 1, pages: 1, per_page: 10 });
+    });
+    const { result } = renderHook(() => useBillingPage());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    const master = result.current.rows.find((r) => r.card.id === MASTER.id)!;
+
+    act(() => result.current.onMenu(master, "set_default"));
+    expect(result.current.defaulting).toMatchObject({
+      card: { id: MASTER.id },
+      amount: OLDEST.failed_bill?.amount,
+    });
+    const posted = () =>
+      fetchMock.mock.calls.filter(([u]) => String(u).includes("/default-card")).length;
+    expect(posted()).toBe(0);
+
+    await act(async () => result.current.confirmDefault());
+    expect(posted()).toBe(1);
+    expect(result.current.defaulting).toBeNull();
+    expect(result.current.defaultNotice).toEqual({
+      tone: "ok",
+      text: "This card is your default now, and the amount due was paid.",
+    });
+    await waitFor(() => expect(result.current.account?.default_id).toBe(MASTER.id));
+  });
+
+  it("Change card on the default of an account that owes asks first, then charges it", async () => {
+    nav.push.mockClear();
+    const posts: Record<string, unknown>[] = [];
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/api/me/billing/payment-methods") {
+        return reply(200, accountWallet(OLDEST));
+      }
+      if (url.pathname === "/api/me/billing/accounts") return reply(200, ONE);
+      if (url.pathname === "/api/me/billing/payment-methods/update") {
+        posts.push(JSON.parse(String(init?.body)));
+        return reply(200, { ...accountWallet(OLDEST), retry: { status: "paid" } });
+      }
+      throw new Error(`unexpected ${url.pathname}`);
+    });
+    const { result } = renderHook(() =>
+      useEditCard({ cardId: OLDEST.default_id, accountId: OLDEST.id }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    act(() => result.current.setField("expYear", "31"));
+
+    await act(async () => result.current.save());
+    expect(result.current.asking).toBe(OLDEST.failed_bill?.amount);
+    expect(posts).toEqual([]);
+
+    await act(async () => result.current.confirmCharge());
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({ payment_method: OLDEST.default_id, charge_due: true });
+    expect(nav.push).toHaveBeenCalledWith(expect.stringContaining("charged=paid"));
+  });
+
+  it("Change card on a saved card that is not the default charges nothing and asks nothing", async () => {
+    nav.push.mockClear();
+    const posts: Record<string, unknown>[] = [];
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/api/me/billing/payment-methods") {
+        return reply(200, accountWallet(OLDEST));
+      }
+      if (url.pathname === "/api/me/billing/accounts") return reply(200, ONE);
+      posts.push(JSON.parse(String(init?.body)));
+      return reply(200, { ...accountWallet(OLDEST), retry: null });
+    });
+    const { result } = renderHook(() => useEditCard({ cardId: MASTER.id, accountId: OLDEST.id }));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    act(() => result.current.setField("expYear", "31"));
+
+    await act(async () => result.current.save());
+    expect(result.current.asking).toBeNull();
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).not.toHaveProperty("charge_due");
+    expect(nav.push).toHaveBeenCalledWith(expect.not.stringContaining("charged="));
+  });
+
+  it("the confirm for a corrected default names the card and the amount, not a new default", () => {
+    render(
+      <DefaultCardDialog
+        details
+        prompt={{ card: OLDEST.cards[0], amount: "HKD 3,013.34" }}
+        busy={false}
+        error={null}
+        onConfirm={vi.fn()}
+        onBack={vi.fn()}
+      />,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Charge the amount due to this card?" });
+    expect(dialog).not.toHaveTextContent("All your entities");
+    expect(dialog).toHaveTextContent(
+      "If you confirm, the total amount due (HKD 3,013.34) will be charged to this card.",
+    );
+  });
+
+  it("the confirm names the card and the amount", () => {
+    render(
+      <DefaultCardDialog
+        prompt={{ card: MASTER, amount: "HKD 3,013.34" }}
+        busy={false}
+        error={null}
+        onConfirm={vi.fn()}
+        onBack={vi.fn()}
+      />,
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("Mastercard 4651");
+    expect(dialog).toHaveTextContent("All your entities will be charged to this card.");
+    expect(dialog).toHaveTextContent(
+      "If you confirm, the total amount due (HKD 3,013.34) will be charged to this card.",
+    );
   });
 
   it("Bill to is the name on the card, never the account's label", () => {
@@ -384,14 +558,6 @@ describe("one billing account per payer", () => {
     expect(accountBilling(ONE, account).billTo).toBe("Jane Cardholder");
     // An API from before the field: the account's name, as before.
     expect(accountBilling(ONE, { ...OLDEST, bill_to_name: undefined }).billTo).toBe(OLDEST.name);
-  });
-
-  it("Change card goes to the card screen, and back to the row it came from", () => {
-    expect(BILLING.change()).toBe("/subscription/billing/add");
-    expect(BILLING.change({ entity: "e-1" })).toBe("/subscription/billing/add?entity=e-1");
-    expect(BILLING.changed("acc-1", "paid")).toBe(
-      "/subscription/billing?account=acc-1&changed=paid",
-    );
   });
 
   it("07-D speaks of the card, not of an account", () => {

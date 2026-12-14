@@ -27,6 +27,10 @@
  * EDITING (`useEditCard`) changes only what Stripe allows to change on a saved card: the name
  * on it and its expiry. A different NUMBER is a different payment method, which is why the
  * design says "To use a different number, add a new card" and the number field is disabled.
+ * One default card per subscriber (`MULTI_BILLING_ACCOUNTS` off, the user 2026-12-14) it is the
+ * Billing page's "Change card": correcting the DEFAULT card of an account that owes first asks
+ * "If you confirm, the total amount due (HKD X) will be charged to this card." (`asking`), and
+ * the confirmed save charges it (`charge_due`); the billing page says how it went (`?charged=`).
  */
 
 import { useRouter } from "next/navigation";
@@ -55,6 +59,7 @@ import {
   type IdentityErrors,
   type IdentityFields,
 } from "@/features/subscription/lib/billingAccounts";
+import { amountDue } from "@/features/subscription/lib/billing";
 import { BILLING, moduleRoutes } from "@/features/subscription/lib/paths";
 
 export const SETUP_FAILED = "The card form didn’t open. Mind trying again?";
@@ -150,8 +155,6 @@ export type UseAddCardResult = SetupIntentState & {
   account: BillingAccountChoice | null;
   /** That account's address country (ISO alpha-2), where the new card's address starts. */
   country: string | null;
-  /** One card per subscriber: the account already charges a card, so this CHANGES it. */
-  replacing: boolean;
   /** Step 3: what the form calls once Stripe has the card. */
   saved: (methods: PayerPaymentMethods, paymentMethodId: string | null) => void;
   cancel: () => void;
@@ -163,12 +166,12 @@ export type UseAddCardResult = SetupIntentState & {
  * a hand-typed URL - it opens no SetupIntent and goes to the billing page, where a card is added
  * from an account's own page or opens a new account in the sheet.
  *
- * ONE CARD PER SUBSCRIBER (owner, 2026-12-12; `MULTI_BILLING_ACCOUNTS` off): this is "Change
- * card" / "Add card". The card REPLACES the account's card (the server detaches the old one, and
- * charges a past-due account's unpaid invoice to the new one), the account is the payer's one
- * account when the link names none (`BILLING.change`), and saving goes back to the company's row
- * in Manage Subscriptions when it came from one (`entity`), else to the billing page, saying
- * `?changed=` what the change did.
+ * ONE DEFAULT CARD PER SUBSCRIBER, ANY NUMBER OF SAVED CARDS (2026-12-12, corrected 2026-12-14;
+ * `MULTI_BILLING_ACCOUNTS` off): the card is SAVED beside the others (the server makes it the
+ * default only when the account had no card it could charge), the account is the payer's one
+ * account when the link names none, and saving goes back to the company's row in Manage
+ * Subscriptions when it came from one (`entity`), else to the billing page's 08-N, which asks
+ * whether it becomes the default.
  */
 export function useAddCard({
   fixture,
@@ -187,7 +190,6 @@ export function useAddCard({
   const [found, setFound] = useState<{
     id: string | null;
     country: string | null;
-    hasCard: boolean;
   }>();
   const resolving = !MULTI_BILLING_ACCOUNTS && !named;
   const accountId = named ?? (resolving ? (found?.id ?? null) : null);
@@ -203,13 +205,12 @@ export function useAddCard({
         setFound({
           id: one?.id ?? null,
           country: one?.address?.country ?? null,
-          hasCard: Boolean(one?.card),
         });
       },
       (err) => {
         // Only a starting value: the form still opens, on Stripe's own guess.
         console.warn("Billing accounts unreadable; the card address starts on Stripe's guess", err);
-        if (live) setFound({ id: named, country: null, hasCard: Boolean(named) });
+        if (live) setFound({ id: named, country: null });
       },
     );
     return () => {
@@ -228,11 +229,8 @@ export function useAddCard({
 
   const saved = useCallback(
     (methods: PayerPaymentMethods, paymentMethodId: string | null) => {
-      if (!MULTI_BILLING_ACCOUNTS) {
-        // What the change did: "paid" / "failed" when the account was past due and the new card
-        // was charged at once (the server's `retry`), else simply "card".
-        const changed = (methods as ConfirmedCard).retry?.status ?? "card";
-        router.push(home || BILLING.changed(accountId, changed));
+      if (home) {
+        router.push(home);
         return;
       }
       // The id Stripe confirmed, else the newest card the server now holds - the billing page
@@ -249,7 +247,6 @@ export function useAddCard({
     status: opened.status === "ready" && country === undefined ? "loading" : opened.status,
     country: country ?? null,
     account,
-    replacing: !MULTI_BILLING_ACCOUNTS && Boolean(found?.hasCard ?? named),
     saved,
     cancel: useCallback(
       () => router.push(home || BILLING.account({ id: accountId })),
@@ -391,6 +388,12 @@ export type UseEditCardResult = {
   busy: boolean;
   saveError: string | null;
   save: () => Promise<void>;
+  /** The amount due ("HKD 3,013.34") the save is asking to charge to this default card. */
+  asking: string | null;
+  /** Confirmed: save, and charge the amount due. */
+  confirmCharge: () => Promise<void>;
+  /** Go back: nothing saved, nothing charged. */
+  dismissCharge: () => void;
   /** "Discard changes" (the leave guard): the card's saved values back. */
   reset: () => void;
   /** Leaving without saving asks first (`lib/leaveGuard.ts`). */
@@ -419,6 +422,10 @@ export function useEditCard({
   const [fields, setFields] = useState<CardFields>({ name: "", expMonth: "", expYear: "" });
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // What correcting this card would charge: the amount due when it is the default of an account
+  // that owes (one default card per subscriber), else null.
+  const [due, setDue] = useState<string | null>(null);
+  const [asking, setAsking] = useState<string | null>(null);
 
   // No card in the URL is not a failed read - it is a screen opened without a subject, which
   // the effect below never runs for (derived here so nothing is set during a render).
@@ -447,6 +454,14 @@ export function useEditCard({
         setCard(found);
         setFields(savedCardFields(found));
         setLoadError(null);
+        if (!MULTI_BILLING_ACCOUNTS && !(process.env.NODE_ENV !== "production" && fixture)) {
+          const accounts = await fetchBillingAccounts();
+          if (!live) return;
+          const account = accountId
+            ? findAccount(accounts, accountId)
+            : (accounts.accounts[0] ?? null);
+          setDue(account && account.default_id === found.id ? amountDue(account) : null);
+        }
         setLoaded("ready");
       } catch (err) {
         if (!live) return;
@@ -457,7 +472,7 @@ export function useEditCard({
     return () => {
       live = false;
     };
-  }, [cardId, fixture]);
+  }, [cardId, fixture, accountId]);
 
   const setField = useCallback((field: keyof CardFields, value: string) => {
     setFields((f) => ({
@@ -476,34 +491,50 @@ export function useEditCard({
     );
   }, [card, fields]);
 
-  const save = useCallback(async () => {
-    if (!card || busy) return;
-    setBusy(true);
-    setSaveError(null);
-    const month = Number(fields.expMonth);
-    const year = Number(fields.expYear);
-    // An expiry we cannot use is REFUSED, not quietly dropped. It used to fall out of the
-    // payload here and the save then reported success and navigated away, so typing 13/99
-    // looked like it had worked while nothing changed (CLAUDE.md: fail loudly).
-    const expiryUsable = month >= 1 && month <= 12 && year > 0;
-    const expiryGiven = fields.expMonth.trim() !== "" || fields.expYear.trim() !== "";
-    if (expiryGiven && !expiryUsable) {
-      setSaveError(EXPIRY_INVALID);
-      setBusy(false);
-      return;
-    }
-    try {
-      await updatePaymentMethod(card.id, {
-        name: fields.name,
-        // A two-digit year is this century's: Stripe wants the full one.
-        ...(expiryUsable ? { exp_month: month, exp_year: year < 100 ? 2000 + year : year } : {}),
-      });
-      router.push(BILLING.account({ id: accountId }));
-    } catch (err) {
-      setSaveError(sentence(err, SAVE_FAILED));
-      setBusy(false);
-    }
-  }, [card, fields, busy, router, accountId]);
+  const send = useCallback(
+    async (chargeDue: boolean) => {
+      if (!card || busy) return;
+      setBusy(true);
+      setSaveError(null);
+      const month = Number(fields.expMonth);
+      const year = Number(fields.expYear);
+      // An expiry we cannot use is REFUSED, not quietly dropped. It used to fall out of the
+      // payload here and the save then reported success and navigated away, so typing 13/99
+      // looked like it had worked while nothing changed (CLAUDE.md: fail loudly).
+      const expiryUsable = month >= 1 && month <= 12 && year > 0;
+      const expiryGiven = fields.expMonth.trim() !== "" || fields.expYear.trim() !== "";
+      if (expiryGiven && !expiryUsable) {
+        setSaveError(EXPIRY_INVALID);
+        setBusy(false);
+        return;
+      }
+      // The default card of an account that owes: ask before the save charges it.
+      if (due && !chargeDue) {
+        setAsking(due);
+        setBusy(false);
+        return;
+      }
+      try {
+        const answer = await updatePaymentMethod(card.id, {
+          name: fields.name,
+          // A two-digit year is this century's: Stripe wants the full one.
+          ...(expiryUsable ? { exp_month: month, exp_year: year < 100 ? 2000 + year : year } : {}),
+          ...(chargeDue ? { charge_due: true } : {}),
+        });
+        router.push(BILLING.account({ id: accountId, charged: answer.retry?.status ?? null }));
+      } catch (err) {
+        setSaveError(sentence(err, SAVE_FAILED));
+        setAsking(null);
+        setBusy(false);
+      }
+    },
+    [card, fields, busy, due, router, accountId],
+  );
+  const save = useCallback(() => send(false), [send]);
+  const confirmCharge = useCallback(() => send(true), [send]);
+  const dismissCharge = useCallback(() => {
+    if (!busy) setAsking(null);
+  }, [busy]);
 
   return {
     status,
@@ -515,6 +546,9 @@ export function useEditCard({
     busy,
     saveError,
     save,
+    asking,
+    confirmCharge,
+    dismissCharge,
     reset: useCallback(() => {
       setFields(savedCardFields(card));
       setSaveError(null);

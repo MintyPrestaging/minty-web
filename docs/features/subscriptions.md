@@ -1361,24 +1361,45 @@ is off:
   2, 07-E); 07-D's _Change_ shows only when there is no account to bill;
 - "Billing Accounts" before a change that bills / Activate (Manage Subscriptions and module
   settings): with the ONE account, `AccountPickerDialog` is a "Payment method" sheet - "Charged
-  to Visa ending in 4121", read only, _Change card_ (_Add card_ with none) and Confirm; no rows,
-  no _New billing account_ (until 2026-12-12's one-card rule it confirmed itself undrawn);
+  to", the card's mark and "Visa 4121", READ ONLY, and Confirm; _Add card_ only when the payer has
+  no saved card (that first card becomes the default, and the change carries on, on it); no
+  rows, no _Change card_, no _New billing account_ (until 2026-12-12's one-card rule it confirmed
+  itself undrawn);
 - `NO_CARD_FOR_TRIAL` says "There's no card to charge yet. Add a card first.".
 
-**AND ONE CARD (owner, 2026-12-12, same switch).** Every entity the payer pays for is charged to
-the one card; a new card REPLACES it (minty-subscription-api detaches the old one, and charges a
-past-due account's unpaid invoice to the new card at once - `confirm`'s `retry`):
+**AND ONE DEFAULT CARD, ANY NUMBER OF SAVED CARDS, MANAGED ON THE BILLING PAGE ONLY (Rebecca,
+2026-12-12; corrected twice 2026-12-14, same switch).** No card per entity: every entity the
+payer pays for is charged to the account's DEFAULT card, and the payer keeps as many saved cards
+as they like (84789b6 / 4801e85 had read the decision as "one saved card": `OneCardPanel`,
+`BILLING.change` / `?changed=` are gone). minty-subscription-api's `make_default` switches the
+default; adding a card never detaches another. Cards are managed on 08-B ONLY; everywhere else
+(the summary row, the activation sheet, module settings, transfers, onboarding) shows the
+default card read only - its mark and "Visa 4242" - with _Add card_ only while there is none:
 
-- 08-B's "Payment Methods" list is `OneCardPanel` - "Payment method", the card and its expiry,
-  and ONE button, _Change card_ (_Add card_ with none); no list, no _+ Add payment method_, no
-  "Default" / "Saved" chips, no menu, no 08-N "Set as default" or remove prompt;
-- _Change card_ is the add-card screen (`BILLING.change({entity})` = `/billing/add`, titled
-  "Change card" / "Add card"; it finds the payer's one account itself); saving goes back to the
-  company's row when it came from one (`entity`), else to 08-B with `?changed=` - "card", "paid"
-  or "failed" - said once above the page (`CHANGED_CARD`);
+- 08-B lists every saved card (`PaymentMethodsPanel`, the switch on or off), the default chipped
+  "Default", with _+ Add card_; a saved card's menu is _Set as default_ / _Change card_ /
+  _Remove_ (the default's: _Change card_ / _Remove_, which 08-R refuses - "make another card the
+  default first"; the server refuses it too beside another card, and as the only card while
+  anything is billed). _Change card_ is 08-D, the card's OWN details (name, a reissued expiry) -
+  never a different card. 08-N ("Set as default" after a card is added) and the remove prompt
+  are back;
+- on an account that OWES (`past_due`, `failed_bill`), _Set as default_ (08-B's menu and 08-N)
+  first asks `DefaultCardDialog` - "Make this your default card?", "All your entities will be
+  charged to this card." and "If you confirm, the total amount due (HKD X) will be charged to
+  this card." (`amountDue`, `amountDueLine`); the API charges it at once and answers `retry`,
+  said above the page (`defaultNotice`: paid, or declined on the new card). _Change card_ on the
+  DEFAULT of an account that owes asks the same on Save (`DefaultCardDialog details`, "Charge the
+  amount due to this card?", `useEditCard`'s `asking`), posts `payment-methods/update` with
+  `charge_due`, and lands on 08-B with `?charged=<status>` (`chargedNotice`). With the switch on
+  nothing is asked (the API charges nothing there);
+- the open row's payment method (Manage Subscriptions, `PaymentMethodColumn`) is the card, read
+  only; a payer with no card at all (`SummaryView.noCard`) sees _Add card_ there
+  (`NoCardColumn`), which opens the "Payment method" sheet's first-card form. No per-entity card
+  choice anywhere;
+- the add-card screen (`/billing/add`) is "Add card"; it finds the payer's one account itself and
+  lands on 08-N (or the company's row, `entity`);
 - "Bill to" (08-A / 08-B) is the API's `bill_to_name` - the cardholder, else the payer - never
   the account's label ("Success");
-- the open row's payment method has _Change card_ (ClickUp z941ac58vx) - the card screen;
 - 07-D's column is "Payment method" (the card, no account name), its link _Add card_ only when
   there is none, and the note "charged to your card". A recipient whose own collection failed
   still sees their card there (the user, 2026-12-14; `ReviewedRequest.shown` - shown, never

@@ -489,9 +489,22 @@ export type ConfirmedCard = PayerPaymentMethods & {
     billing_company: string | null;
     default_id: string;
   };
-  /** One card per subscriber: a past-due account's unpaid invoice, charged to the new card at
-   * once (`dunning.retry_now`'s answer); null when nothing was owed. */
-  retry?: { status: string; invoice?: string | null; reason?: string | null } | null;
+  /** One default card per subscriber: when the card became the default of a past-due account
+   * (it had no card it could charge), the amount due charged to it at once; null otherwise. */
+  retry?: SettleOutcome | null;
+};
+
+/**
+ * What charging a past-due account's total amount due to its new default card did
+ * (`dunning.settle_account`): `paid`, `failed` (declined - `reason` says why), or another of
+ * the engine's answers (`no_card`, `gave_up`, `nothing_owed`, `unavailable`, ...). `settled`
+ * lists the invoices it paid, even when a later one declined.
+ */
+export type SettleOutcome = {
+  status: string;
+  invoice?: string | null;
+  reason?: string | null;
+  settled?: string[];
 };
 
 /** The API's own refusal of a card confirmed with no billing account to go on. */
@@ -555,12 +568,17 @@ export function updatePaymentMethod(
     exp_year?: number;
     name?: string;
     address?: Partial<SavedPaymentMethod["address"]>;
+    /** Only after the payer confirmed the amount due: charge it to this (default) card. */
+    charge_due?: boolean;
   },
-): Promise<PayerPaymentMethods> {
-  return apiFetch<PayerPaymentMethods>("/api/me/billing/payment-methods/update", {
-    method: "POST",
-    json: { payment_method: paymentMethod, ...changes },
-  });
+): Promise<PayerPaymentMethods & { retry?: SettleOutcome | null }> {
+  return apiFetch<PayerPaymentMethods & { retry?: SettleOutcome | null }>(
+    "/api/me/billing/payment-methods/update",
+    {
+      method: "POST",
+      json: { payment_method: paymentMethod, ...changes },
+    },
+  );
 }
 
 /**
@@ -695,13 +713,24 @@ export async function fetchBillingAccounts(
   );
 }
 
-/** Make one card on the account the card it CHARGES: its companies' next bills go to it. */
+/** The accounts after a card was made the default, and what charging the amount due did. */
+export type DefaultCardAnswer = BillingAccounts & {
+  /** One default card per subscriber: the amount due a past-due account was charged on the
+   * card at once; null (or absent) when nothing was charged. */
+  retry?: SettleOutcome | null;
+};
+
+/**
+ * Make one card on the account the card it CHARGES: its companies' next bills go to it. One
+ * default card per subscriber: every entity is charged to it, and a past-due account's total
+ * amount due is charged to it at once (`retry`) - ask the payer first (`amountDueLine`).
+ */
 export async function setAccountDefaultCard(
   accountId: string,
   paymentMethod: string,
-): Promise<BillingAccounts> {
+): Promise<DefaultCardAnswer> {
   return accountsOrThrow(
-    await apiFetch<BillingAccounts>("/api/me/billing/accounts/default-card", {
+    await apiFetch<DefaultCardAnswer>("/api/me/billing/accounts/default-card", {
       method: "POST",
       json: { account: accountId, payment_method: paymentMethod },
     }),

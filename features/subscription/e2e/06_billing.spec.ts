@@ -3,8 +3,9 @@
 // account") moving a company between accounts - one account's page with its cards and invoices,
 // each downloading as its PDF and its breakdown's CSV, and its Inv# previewing that PDF - drawn
 // by pdf.js, nothing downloaded (08-B),
-// the "Update card" menu and what it does - switch the card the account charges (08-W), refuse
-// to remove that card (08-R), remove another one - the empty and expired states (08-H, 08-I),
+// the "Update card" menu and what it does - switch the card the account charges (08-W; on an
+// account that owes, after the amount-due confirm), refuse to remove that card (08-R), remove
+// another one - the empty and expired states (08-H, 08-I),
 // the card that just arrived (08-N → 08-S), the account's name and email (08-C), and the
 // billing-account sheet - onboarding's list → New billing account form, in place, at its widths.
 // Stripe's own fields are not driven here (iframes from js.stripe.com): the add screens and
@@ -44,6 +45,12 @@ const body = (page: Page) => page.getByRole("main");
 // One card per payer (2026-12-14): 08-A's card is the "Payment method", and 08-C saves "Save".
 const ACCOUNT_CARD = MULTI_BILLING_ACCOUNTS ? "Billing account" : "Payment method";
 const DETAILS_SAVE = MULTI_BILLING_ACCOUNTS ? "Save billing account" : "Save";
+// One default card per subscriber, any number of saved cards (2026-12-14): a saved card is
+// "Remove"d, and making a card the default on an account that owes asks first.
+const REMOVE = MULTI_BILLING_ACCOUNTS ? "Delete" : "Remove";
+const MAKE_DEFAULT = "Make this your default card?";
+// A card's details are corrected by "Change card" (the Billing page is where cards are managed).
+const EDIT = MULTI_BILLING_ACCOUNTS ? "Edit" : "Change card";
 
 const json = (data: unknown, status = 200) => ({
   status,
@@ -334,21 +341,19 @@ test.describe("billing", () => {
     await expect(next).not.toContainText("(estimated)");
     await expect(next).not.toContainText("28 Sep 2026");
 
-    if (MULTI_BILLING_ACCOUNTS) {
-      const rows = body(page).getByRole("region", { name: "Payment Methods" }).locator("li");
-      await expect(rows).toHaveCount(2);
-      await expect(rows.first()).toContainText("Visa ending in 4121");
-      await expect(rows.first()).toHaveAttribute("data-chip", "default");
-      await expect(rows.first()).toContainText("Sep 2026");
-    } else {
-      // One card per subscriber (owner, 2026-12-12): the card it charges, and one button.
-      const card = body(page).getByRole("region", { name: "Payment method" });
-      await expect(card).toContainText("Visa ending in 4121");
-      await expect(card).toContainText("Sep 2026");
-      await expect(card).not.toContainText("Mastercard");
-      await expect(card).not.toContainText("Default");
-      await expect(card.getByRole("button")).toHaveText(["Change card"]);
-    }
+    // Every saved card, the default marked (one default card per subscriber, 2026-12-14).
+    const methods = body(page).getByRole("region", { name: "Payment Methods" });
+    const rows = methods.locator("li");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText("Visa ending in 4121");
+    await expect(rows.first()).toHaveAttribute("data-chip", "default");
+    await expect(rows.first()).toContainText("Sep 2026");
+    await expect(rows.nth(1)).toContainText("Mastercard ending in 4651");
+    await expect(
+      methods.getByRole("button", {
+        name: MULTI_BILLING_ACCOUNTS ? "+ Add payment method" : "+ Add card",
+      }),
+    ).toBeVisible();
 
     const invoices = body(page).getByRole("region", { name: "Invoice History" });
     await expect(invoices).toContainText("Amount (HKD)");
@@ -380,12 +385,9 @@ test.describe("billing", () => {
       route.fulfill(json(invoicePage([FAILED_INVOICES[0], ...INVOICES]))),
     );
     await handoff(page, creds(), "/subscription/billing", { entity_id: "" });
-    const cards = body(page).getByRole("region", {
-      name: MULTI_BILLING_ACCOUNTS ? "Payment Methods" : "Payment method",
-    });
-    // One card per subscriber: the one card, its own box (no list).
-    const cardBoxes = MULTI_BILLING_ACCOUNTS ? cards.locator("li") : cards.locator("[data-card]");
-    await expect(cardBoxes).toHaveCount(MULTI_BILLING_ACCOUNTS ? 2 : 1);
+    const cards = body(page).getByRole("region", { name: "Payment Methods" });
+    const cardBoxes = cards.locator("li");
+    await expect(cardBoxes).toHaveCount(2);
     const invoices = body(page).getByRole("region", { name: "Invoice History" });
     await expect(invoices).toContainText("#11241234113");
 
@@ -419,15 +421,8 @@ test.describe("billing", () => {
     await expect(failed).toContainText("Paid date");
     // The phone shows what the desktop shows: the expiry and the chip, not only the name.
     await expect(cardBoxes.first()).toContainText("Sep 2026");
-    if (MULTI_BILLING_ACCOUNTS) {
-      await expect(cards.locator("li").first().locator("[data-chip-label]")).toBeVisible();
-      await expect(cards.locator("li").nth(1).locator("[data-chip-label]")).toBeVisible();
-    } else {
-      const change = cards.getByRole("button", { name: "Change card" });
-      expect(
-        (await change.boundingBox())!.x + (await change.boundingBox())!.width,
-      ).toBeLessThanOrEqual(360);
-    }
+    await expect(cards.locator("li").first().locator("[data-chip-label]")).toBeVisible();
+    await expect(cards.locator("li").nth(1).locator("[data-chip-label]")).toBeVisible();
   });
 
   test("08-B keeps the date and amount beside Bill to, however long the billing email", async ({
@@ -576,22 +571,13 @@ test.describe("billing", () => {
     await handoff(page, creds(), "/subscription/billing", { entity_id: "" });
 
     // The card the account charges is the one to fix while its payment fails: red (action-danger).
-    if (MULTI_BILLING_ACCOUNTS) {
-      const cards = body(page).getByRole("region", { name: "Payment Methods" });
-      const charged = cards.getByRole("button", { name: "Update card · Visa ending in 4121" });
-      await expect(charged).toHaveAttribute("data-attention", "true");
-      await expect(charged).toHaveCSS("border-top-color", "rgb(220, 90, 90)");
-      await expect(
-        cards.getByRole("button", { name: "Update card · Mastercard ending in 4651" }),
-      ).not.toHaveAttribute("data-attention");
-    } else {
-      // One card per subscriber: its one button, Change card, is red.
-      const change = body(page)
-        .getByRole("region", { name: "Payment method" })
-        .getByRole("button", { name: "Change card" });
-      await expect(change).toHaveAttribute("data-attention", "true");
-      await expect(change).toHaveCSS("border-top-color", "rgb(220, 90, 90)");
-    }
+    const cards = body(page).getByRole("region", { name: "Payment Methods" });
+    const charged = cards.getByRole("button", { name: "Update card · Visa ending in 4121" });
+    await expect(charged).toHaveAttribute("data-attention", "true");
+    await expect(charged).toHaveCSS("border-top-color", "rgb(220, 90, 90)");
+    await expect(
+      cards.getByRole("button", { name: "Update card · Mastercard ending in 4651" }),
+    ).not.toHaveAttribute("data-attention");
 
     // The declined invoice: the whole row red, "Failed <day>" under Paid date, Retry payment.
     const invoices = body(page).getByRole("region", { name: "Invoice History" });
@@ -615,14 +601,24 @@ test.describe("billing", () => {
   test("08-W: another card becomes the one the account charges, and the chips swap", async ({
     page,
   }) => {
-    test.skip(!MULTI_BILLING_ACCOUNTS, "several cards per billing account - off since 2026-12-12");
     const { posts } = await stubBilling(page, WALLET_TWO);
     await handoff(page, creds(), "/subscription/billing", { entity_id: "" });
     const panel = body(page).getByRole("region", { name: "Payment Methods" });
 
     await panel.getByRole("button", { name: "Update card · Mastercard ending in 4651" }).click();
-    await expect(page.getByRole("menuitem")).toHaveText(["Set as default", "Edit", "Delete"]);
+    await expect(page.getByRole("menuitem")).toHaveText(["Set as default", EDIT, REMOVE]);
     await page.getByRole("menuitem", { name: "Set as default" }).click();
+    if (!MULTI_BILLING_ACCOUNTS) {
+      // Company A owes: the amount due is charged to the new default - asked first.
+      const asked = page.getByRole("dialog", { name: MAKE_DEFAULT });
+      await expect(asked).toContainText("All your entities will be charged to this card.");
+      await expect(asked).toContainText(
+        /If you confirm, the total amount due \(HKD\s3,013\.34\) will be charged to this card\./,
+      );
+      expect(posts).toEqual([]);
+      await asked.getByRole("button", { name: "Confirm" }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
 
     await expect(panel.locator("li").first()).toContainText("Mastercard ending in 4651");
     await expect(panel.locator("li").first()).toHaveAttribute("data-chip", "default");
@@ -634,14 +630,47 @@ test.describe("billing", () => {
     ]);
   });
 
+  test("08-D: Change card corrects the default; on an account that owes it asks, then charges", async ({
+    page,
+  }) => {
+    test.skip(MULTI_BILLING_ACCOUNTS, "one default card per subscriber only");
+    await stubBilling(page, WALLET_TWO);
+    const updates: Record<string, unknown>[] = [];
+    await page.route(`${SUBSCRIPTION_API_URL}/api/me/billing/payment-methods/update`, (route) => {
+      updates.push(route.request().postDataJSON() as Record<string, unknown>);
+      return route.fulfill(json({ ...WALLET_TWO, retry: { status: "paid" } }));
+    });
+    await handoff(page, creds(), "/subscription/billing", { entity_id: "" });
+    const panel = body(page).getByRole("region", { name: "Payment Methods" });
+
+    await panel.getByRole("button", { name: "Update card · Visa ending in 4121" }).click();
+    await expect(page.getByRole("menuitem")).toHaveText([EDIT, REMOVE]);
+    await page.getByRole("menuitem", { name: EDIT }).click();
+    await page.getByRole("textbox", { name: "Expiry year" }).fill("31");
+    await page.getByRole("button", { name: "Save changes" }).click();
+
+    // Company A owes: correcting its default card charges the amount due to it - asked first.
+    const asked = page.getByRole("dialog", { name: "Charge the amount due to this card?" });
+    await expect(asked).toContainText(
+      /If you confirm, the total amount due \(HKD\s3,013\.34\) will be charged to this card\./,
+    );
+    expect(updates).toEqual([]);
+    await asked.getByRole("button", { name: "Confirm" }).click();
+
+    await expect(body(page).locator("[data-default-notice]")).toHaveText(
+      "The amount due was paid on this card.",
+    );
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).toMatchObject({ payment_method: "pm_visa4121", charge_due: true });
+  });
+
   test("08-R: the card the account charges cannot go; another one can", async ({ page }) => {
-    test.skip(!MULTI_BILLING_ACCOUNTS, "several cards per billing account - off since 2026-12-12");
     const { posts } = await stubBilling(page, WALLET_TWO);
     await handoff(page, creds(), "/subscription/billing", { entity_id: "" });
     const panel = body(page).getByRole("region", { name: "Payment Methods" });
 
     await panel.getByRole("button", { name: "Update card · Visa ending in 4121" }).click();
-    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("menuitem", { name: REMOVE }).click();
     const refused = page.getByRole("dialog", { name: "Remove default card?" });
     await expect(refused).toContainText("Visa 4121");
     await expect(refused).toContainText("Another card will need to be selected");
@@ -650,7 +679,7 @@ test.describe("billing", () => {
     expect(posts).toEqual([]);
 
     await panel.getByRole("button", { name: "Update card · Mastercard ending in 4651" }).click();
-    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("menuitem", { name: REMOVE }).click();
     const asked = page.getByRole("dialog", { name: "Remove this card?" });
     await asked.getByRole("button", { name: "Remove" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -687,21 +716,13 @@ test.describe("billing", () => {
 
     const alert = body(page).getByRole("alert");
     await expect(alert).toContainText("Your card expired on Aug 2026.");
-    if (MULTI_BILLING_ACCOUNTS) {
-      const rows = body(page).getByRole("region", { name: "Payment Methods" }).locator("li");
-      await expect(rows.first()).toHaveAttribute("data-chip", "expired");
-    } else {
-      const change = body(page)
-        .getByRole("region", { name: "Payment method" })
-        .getByRole("button", { name: "Change card" });
-      await expect(change).toHaveAttribute("data-attention", "true");
-    }
+    const rows = body(page).getByRole("region", { name: "Payment Methods" }).locator("li");
+    await expect(rows.first()).toHaveAttribute("data-chip", "expired");
   });
 
   test("08-N → 08-S: the card that just arrived, and making it the one the account charges", async ({
     page,
   }) => {
-    test.skip(!MULTI_BILLING_ACCOUNTS, "several cards per billing account - off since 2026-12-12");
     const { posts } = await stubBilling(page, WALLET_ADDED);
     await handoff(
       page,
@@ -715,15 +736,24 @@ test.describe("billing", () => {
     await expect(told).toContainText("Mastercard 8842 is added successfully.");
     await expect(told).toContainText("This card is not your default payment method.");
     await told.getByRole("button", { name: "Set as default" }).click();
-    await expect(told).toContainText("This card is set as the default payment method.");
-    await expect(told.getByRole("button", { name: "Set as default" })).toHaveCount(0);
+    if (!MULTI_BILLING_ACCOUNTS) {
+      // Company A owes: 08-N gives way to the confirm with the amount due.
+      const asked = page.getByRole("dialog", { name: MAKE_DEFAULT });
+      await expect(asked).toContainText("Mastercard 8842");
+      expect(posts).toEqual([]);
+      await asked.getByRole("button", { name: "Confirm" }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    } else {
+      await expect(told).toContainText("This card is set as the default payment method.");
+      await expect(told.getByRole("button", { name: "Set as default" })).toHaveCount(0);
+    }
     expect(posts).toEqual([
       {
         path: "/accounts/default-card",
         body: { account: "acc-company-a", payment_method: ADDED_CARD.id },
       },
     ]);
-    await told.getByRole("button", { name: "Done" }).click();
+    if (MULTI_BILLING_ACCOUNTS) await told.getByRole("button", { name: "Done" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 

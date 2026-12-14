@@ -29,11 +29,11 @@ import {
   InvoiceHistoryTable,
   NextBillingCard,
   NoAccountPanel,
-  OneCardPanel,
   PaymentMethodsPanel,
 } from "@/features/subscription/components/BillingPanels";
 import {
   CardAddedDialog,
+  DefaultCardDialog,
   RemoveCardDialog,
   shortCardName,
 } from "@/features/subscription/components/CardDialogs";
@@ -43,12 +43,7 @@ import {
   useBillingPage,
   type UseBillingPageArgs,
 } from "@/features/subscription/hooks/useBillingPage";
-import { MULTI_BILLING_ACCOUNTS } from "@/features/subscription/lib/billingAccountRule";
-import {
-  BILLING_TITLE,
-  CHANGED_CARD,
-  CHANGED_CARD_OTHER,
-} from "@/features/subscription/lib/billing";
+import { BILLING_TITLE } from "@/features/subscription/lib/billing";
 
 export function BillingPageScreen(args: UseBillingPageArgs) {
   const b = useBillingPage(args);
@@ -78,16 +73,18 @@ export function BillingPageScreen(args: UseBillingPageArgs) {
       ) : (
         // The design's blocks sit in a 942px column inside the banner's 1298px one.
         <div className="mx-auto flex w-full max-w-[942px] flex-col gap-8">
-          {!MULTI_BILLING_ACCOUNTS && args.changed && (
+          {b.defaultNotice && (
+            // What making a card the default did to the amount due: paid, or declined on it.
             <p
               role="status"
+              data-default-notice
               className={`rounded-lg border px-4 py-3 text-[15px] ${
-                args.changed === "failed"
+                b.defaultNotice.tone === "error"
                   ? "border-action-danger/30 bg-status-danger-bg text-status-danger-ink"
                   : "border-border-subtle bg-surface-sunk text-text-primary"
               }`}
             >
-              {CHANGED_CARD[args.changed] ?? CHANGED_CARD_OTHER}
+              {b.defaultNotice.text}
             </p>
           )}
           <NextBillingCard
@@ -96,30 +93,22 @@ export function BillingPageScreen(args: UseBillingPageArgs) {
             onPick={b.openPicker}
           />
           {b.expired && <ExpiredCardNotice text={b.expired} onAdd={b.addCard} />}
-          {!MULTI_BILLING_ACCOUNTS ? (
-            <OneCardPanel
-              row={b.rows.find((row) => row.card.id === b.account?.default_id) ?? null}
-              busy={b.busy || b.status === "loading"}
-              actionError={b.actionError}
-              accountFailed={b.next.failed}
-              onChange={b.addCard}
-            />
-          ) : (
-            <PaymentMethodsPanel
-              rows={b.rows}
-              shown={b.shown}
-              expanded={b.expanded}
-              showMore={b.showMore}
-              busy={b.busy || b.status === "loading"}
-              actionError={b.actionError}
-              menuFor={b.menuFor}
-              onMenu={b.onMenu}
-              onToggle={b.toggleExpanded}
-              onAdd={b.addCard}
-              onPick={b.openPicker}
-              accountFailed={b.next.failed}
-            />
-          )}
+          {/* Every saved card, the default marked - one default card per subscriber, any
+              number of saved cards (2026-12-14). */}
+          <PaymentMethodsPanel
+            rows={b.rows}
+            shown={b.shown}
+            expanded={b.expanded}
+            showMore={b.showMore}
+            busy={b.busy || b.status === "loading"}
+            actionError={b.defaulting ? null : b.actionError}
+            menuFor={b.menuFor}
+            onMenu={b.onMenu}
+            onToggle={b.toggleExpanded}
+            onAdd={b.addCard}
+            onPick={b.openPicker}
+            accountFailed={b.next.failed}
+          />
           <InvoiceHistoryTable
             invoices={b.invoices}
             loadError={b.invoicesError}
@@ -143,7 +132,7 @@ export function BillingPageScreen(args: UseBillingPageArgs) {
         </div>
       )}
 
-      {MULTI_BILLING_ACCOUNTS && b.added && (
+      {b.added && (
         <CardAddedDialog
           added={b.added}
           busy={b.busy}
@@ -151,13 +140,22 @@ export function BillingPageScreen(args: UseBillingPageArgs) {
           onDone={b.dismissAdded}
         />
       )}
-      {MULTI_BILLING_ACCOUNTS && b.prompt && (
+      {b.prompt && (
         <RemoveCardDialog
           prompt={b.prompt}
           busy={b.busy}
           error={b.actionError}
           onConfirm={b.confirmRemove}
           onBack={b.dismissPrompt}
+        />
+      )}
+      {b.defaulting && (
+        <DefaultCardDialog
+          prompt={b.defaulting}
+          busy={b.busy}
+          error={b.actionError}
+          onConfirm={() => void b.confirmDefault()}
+          onBack={b.dismissDefault}
         />
       )}
       {b.preview && (

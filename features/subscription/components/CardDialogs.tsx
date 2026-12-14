@@ -9,19 +9,27 @@
 
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
+  ALL_ENTITIES_ON_CARD,
+  CHARGE_DUE_TITLE,
   CARD_ADDED,
   CARD_ADDED_DEFAULT,
   CARD_ADDED_NOT_DEFAULT,
   CARD_ADDED_TAIL,
+  MAKE_DEFAULT_TITLE,
   REMOVE_BODY,
   REMOVE_DEFAULT_TAIL,
   REMOVE_DEFAULT_TITLE,
   REMOVE_TITLE,
   SET_AS_DEFAULT,
+  amountDueLine,
   cardTitle,
   shortCardName,
 } from "@/features/subscription/lib/billing";
-import type { AddedCard, CardPrompt } from "@/features/subscription/hooks/useBillingPage";
+import type {
+  AddedCard,
+  CardPrompt,
+  DefaultPrompt,
+} from "@/features/subscription/hooks/useBillingPage";
 
 // Lives in `lib/billing` (a hook names a card with it too); re-exported for its callers here.
 export { shortCardName };
@@ -125,6 +133,55 @@ export function RemoveCardDialog({
       onBack={onBack}
     >
       <p>{REMOVE_BODY}</p>
+      {error && (
+        <p role="alert" className="text-status-danger-ink">
+          {error}
+        </p>
+      )}
+    </ConfirmDialog>
+  );
+}
+
+/**
+ * "Set as default" on an account that OWES (one default card per subscriber, the user,
+ * 2026-12-14): every entity will be charged to the card, and the total amount due is charged to
+ * it the moment the payer confirms. `details`: the same question when "Change card" corrects
+ * the DEFAULT card's details - it is already the card every entity is charged to.
+ */
+export function DefaultCardDialog({
+  prompt,
+  busy,
+  error,
+  details = false,
+  onConfirm,
+  onBack,
+}: {
+  prompt: DefaultPrompt;
+  busy: boolean;
+  error: string | null;
+  details?: boolean;
+  onConfirm: () => void;
+  onBack: () => void;
+}) {
+  return (
+    <ConfirmDialog
+      title={details ? CHARGE_DUE_TITLE : MAKE_DEFAULT_TITLE}
+      image="payment_failed"
+      lead={
+        <p className="text-text-muted">
+          <CardName text={shortCardName(prompt.card.brand_label, prompt.card.last4)} />
+        </p>
+      }
+      busy={busy}
+      confirmLabel={busy ? "Confirming…" : "Confirm"}
+      confirmTone="teal"
+      onConfirm={onConfirm}
+      onBack={onBack}
+    >
+      {!details && <p>{ALL_ENTITIES_ON_CARD}</p>}
+      <p className="font-semibold text-text-primary" data-amount-due>
+        {amountDueLine(prompt.amount)}
+      </p>
       {error && (
         <p role="alert" className="text-status-danger-ink">
           {error}

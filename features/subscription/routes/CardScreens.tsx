@@ -15,14 +15,13 @@ import { LeaveDialog } from "@/components/ui/LeaveDialog";
 import { useLeaveGuard } from "@minty/shared/leaveGuard";
 
 import { CardCapturePanel } from "@/features/subscription/components/CardCaptureForm";
+import { DefaultCardDialog } from "@/features/subscription/components/CardDialogs";
 import { PortalHero } from "@/features/subscription/components/PortalHero";
 import { MULTI_BILLING_ACCOUNTS } from "@/features/subscription/lib/billingAccountRule";
 import {
   ADD_CARD,
   ADD_CARD_HEADING,
   ADD_CARD_TITLE,
-  CHANGE_CARD,
-  CHANGE_CARD_NOTE,
   EDIT_CARD_FOOT,
   EDIT_CARD_HEADING,
   EDIT_CARD_NOTE,
@@ -60,12 +59,8 @@ export function AddCardScreen({
   fixture?: string | null;
 }) {
   const add = useAddCard({ fixture, accountId, entity });
-  // One card per subscriber: "Change card" replaces the account's card, "Add card" is its first.
-  const heading = MULTI_BILLING_ACCOUNTS
-    ? ADD_CARD_HEADING
-    : add.replacing
-      ? CHANGE_CARD
-      : ADD_CARD;
+  // One default card per subscriber: a card is added to the saved cards, wherever it is asked.
+  const heading = MULTI_BILLING_ACCOUNTS ? ADD_CARD_HEADING : ADD_CARD;
   return (
     <div className="flex flex-col gap-8 pb-16">
       <PortalHero title={MULTI_BILLING_ACCOUNTS ? ADD_CARD_TITLE : heading} />
@@ -73,9 +68,6 @@ export function AddCardScreen({
         <div>
           <h2 className="text-[17px] font-bold text-text-primary">{heading}</h2>
           <p className="mt-1.5 text-[13px] text-text-muted">{STRIPE_NOTE}</p>
-          {!MULTI_BILLING_ACCOUNTS && add.replacing && (
-            <p className="mt-1.5 text-[13px] text-text-secondary">{CHANGE_CARD_NOTE}</p>
-          )}
         </div>
         <CardCapturePanel
           setup={add}
@@ -204,6 +196,19 @@ export function EditCardScreen({
         )}
       </section>
       <MintyWithCards />
+
+      {/* "Change card" on the default card of an account that owes: the save charges the
+          amount due to it, so it asks first (one default card per subscriber, 2026-12-14). */}
+      {edit.asking && edit.card && (
+        <DefaultCardDialog
+          details
+          prompt={{ card: edit.card, amount: edit.asking }}
+          busy={edit.busy}
+          error={edit.saveError}
+          onConfirm={() => void edit.confirmCharge()}
+          onBack={edit.dismissCharge}
+        />
+      )}
 
       {/* Over the drawer and any other modal - see IntegrationScreen's note. */}
       {leave.open

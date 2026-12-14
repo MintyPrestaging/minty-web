@@ -74,9 +74,12 @@ import {
   INVOICE_PDF_FAILED,
   INVOICES_LOAD_FAILED,
   RETRY_FAILED,
+  amountDue,
   amountHeader,
   cardMenu,
   cardRows,
+  chargedNotice,
+  defaultCardNotice,
   expiredNotice,
   invoiceLines,
   invoicePdfFilename,
@@ -89,6 +92,7 @@ import {
   type NextBilling,
 } from "@/features/subscription/lib/billing";
 import {
+  MULTI_BILLING_ACCOUNTS,
   accountBilling,
   accountWallet,
   pickAccount,
@@ -110,6 +114,12 @@ export type CardPrompt = { kind: "remove" | "remove_default"; row: CardRow };
 export type AddedCard = { card: SavedPaymentMethod; isDefault: boolean };
 
 /**
+ * One default card per subscriber (2026-12-14): a card about to become the default of an account
+ * that OWES - the confirm says the total amount due (`amount`) will be charged to it at once.
+ */
+export type DefaultPrompt = { card: SavedPaymentMethod; amount: string };
+
+/**
  * The Inv# preview: which invoice, and its PDF's bytes once they are here - for the dialog to
  * draw, never to save. `error` is the API's sentence when it refused.
  */
@@ -128,9 +138,8 @@ export type UseBillingPageArgs = {
   entity?: string | null;
   /** `?added=<pm>` - the card the add-card screen just saved. */
   addedId?: string | null;
-  /** One card per subscriber: what the change of card just did (`BILLING.changed`), said once
-   * by the screen. */
-  changed?: string | null;
+  /** `?charged=<status>` - what charging the amount due to the corrected default card did. */
+  charged?: string | null;
   fixture?: string | null;
 };
 
@@ -154,6 +163,12 @@ export type UseBillingPageResult = {
   added: AddedCard | null;
   makeAddedDefault: () => Promise<void>;
   dismissAdded: () => void;
+  /** "Set as default" on an account that owes: the confirm, with the amount, while it is up. */
+  defaulting: DefaultPrompt | null;
+  confirmDefault: () => Promise<void>;
+  dismissDefault: () => void;
+  /** What making the card the default did to the amount due (paid, declined...), said once. */
+  defaultNotice: RetryNotice | null;
   busy: boolean;
   actionError: string | null;
   invoices: InvoiceLine[];
@@ -340,6 +355,7 @@ export function useBillingPage({
   accountId = null,
   entity = null,
   addedId = null,
+  charged = null,
   fixture,
 }: UseBillingPageArgs = {}): UseBillingPageResult {
   const router = useRouter();
@@ -369,6 +385,11 @@ export function useBillingPage({
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [addedDismissed, setAddedDismissed] = useState(false);
+  const [defaulting, setDefaulting] = useState<DefaultPrompt | null>(null);
+  // Seeded from `?charged=` - the edit screen's "Change card" charged the amount due.
+  const [defaultNotice, setDefaultNotice] = useState<RetryNotice | null>(() =>
+    chargedNotice(charged),
+  );
   const [opening, setOpening] = useState(false);
   const [picking, setPicking] = useState(false);
   const [generation, setGeneration] = useState(0);
@@ -602,14 +623,24 @@ export function useBillingPage({
     [account],
   );
 
-  /** Switch the card THIS account charges - from its next bill, for every company on it. */
+  /**
+   * Switch the card THIS account charges - from its next bill, for every company on it. One
+   * default card per subscriber: a past-due account's total amount due is charged to it at once
+   * (the answer's `retry`, said in `defaultNotice`).
+   */
   const chargeCard = useCallback(
     async (cardId: string) => {
       if (!account || busy) return;
       setBusy(true);
       setActionError(null);
+      setDefaultNotice(null);
       try {
-        setData(await setAccountDefaultCard(account.id, cardId));
+        const answer = await setAccountDefaultCard(account.id, cardId);
+        setData(answer);
+        setDefaulting(null);
+        setDefaultNotice(defaultCardNotice(answer.retry));
+        // A paid amount due turns invoice rows paid: read them again.
+        if (answer.retry) setInvoiceTry((n) => n + 1);
       } catch (err) {
         setActionError(sentence(err, CARD_ACTION_FAILED));
       } finally {
@@ -618,6 +649,29 @@ export function useBillingPage({
     },
     [account, busy],
   );
+  /**
+   * "Set as default": straight away, or - one default card per subscriber, when the account
+   * owes - after the confirm (the API charges the amount due to it; with several accounts it
+   * charges nothing, so nothing is asked).
+   */
+  const askDefault = useCallback(
+    (card: SavedPaymentMethod) => {
+      const amount = MULTI_BILLING_ACCOUNTS ? null : amountDue(account);
+      if (amount) {
+        setActionError(null);
+        setDefaulting({ card, amount });
+        return;
+      }
+      void chargeCard(card.id);
+    },
+    [account, chargeCard],
+  );
+  const confirmDefault = useCallback(async () => {
+    if (defaulting) await chargeCard(defaulting.card.id);
+  }, [defaulting, chargeCard]);
+  const dismissDefault = useCallback(() => {
+    if (!busy) setDefaulting(null);
+  }, [busy]);
 
   const onMenu = useCallback(
     (row: CardRow, item: CardMenuItem) => {
@@ -627,13 +681,13 @@ export function useBillingPage({
         return;
       }
       if (item === "set_default") {
-        void chargeCard(row.card.id);
+        askDefault(row.card);
         return;
       }
       // The card the account charges cannot go until another one takes its place (08-R).
       setPrompt({ kind: row.isDefault ? "remove_default" : "remove", row });
     },
-    [router, account, chargeCard],
+    [router, account, askDefault],
   );
 
   const confirmRemove = useCallback(async () => {
@@ -654,8 +708,15 @@ export function useBillingPage({
   }, [prompt, busy, account]);
 
   const makeAddedDefault = useCallback(async () => {
-    if (added) await chargeCard(added.card.id);
-  }, [added, chargeCard]);
+    if (!added) return;
+    if (!MULTI_BILLING_ACCOUNTS && amountDue(account)) {
+      // The confirm with the amount takes 08-N's place.
+      setAddedDismissed(true);
+      askDefault(added.card);
+      return;
+    }
+    await chargeCard(added.card.id);
+  }, [added, account, askDefault, chargeCard]);
 
   return {
     status,
@@ -676,6 +737,10 @@ export function useBillingPage({
     added,
     makeAddedDefault,
     dismissAdded,
+    defaulting,
+    confirmDefault,
+    dismissDefault,
+    defaultNotice,
     busy,
     actionError,
     invoices: lines,

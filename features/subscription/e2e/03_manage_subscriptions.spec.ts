@@ -235,15 +235,19 @@ test.describe("manage subscriptions", () => {
     await activate.click();
 
     // The same Billing Accounts sheet Manage Subscriptions asks a change with - FIRST, with no
-    // modal before it (the owner, 2026-11-11). One account, one card (owner, 2026-12-12): it is
-    // "Payment method", the card it is charged to, read only.
+    // modal before it (the owner, 2026-11-11). One account, one default card (2026-12-12,
+    // corrected 2026-12-14): it is "Payment method" and the card it is charged to, READ ONLY -
+    // cards are managed on the Billing page.
     const sheet = page.getByRole("dialog", {
       name: MULTI_BILLING_ACCOUNTS ? "Billing Accounts" : "Payment method",
     });
     await expect(sheet).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(1);
     expect(posts).toEqual([]);
-    if (!MULTI_BILLING_ACCOUNTS) await expect(sheet).toContainText("Visa ending in 4121");
+    if (!MULTI_BILLING_ACCOUNTS) {
+      await expect(sheet.locator("[data-charged-to]")).toHaveText("Visa 4121");
+      await expect(sheet.getByRole("button", { name: /Change card|Add card/ })).toHaveCount(0);
+    }
     await sheet.getByRole("button", { name: "Confirm" }).click();
 
     // TWO posts, in order: the activation, then the tick it was asked about (the user,

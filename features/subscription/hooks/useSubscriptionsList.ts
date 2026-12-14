@@ -104,7 +104,6 @@ import { shortCardName } from "@/features/subscription/lib/billing";
 import {
   ACCOUNTS_LOAD_FAILED,
   MOVE_FAILED,
-  MULTI_BILLING_ACCOUNTS,
   accountChangeChoice,
   movedNotice,
   nominateLead,
@@ -1139,16 +1138,14 @@ export function useSubscriptionsList({
     setOpenEntityId(entityId);
   }, [shownResult]);
   // The panel's Change beside the company's card: which account it is billed on, as a move.
-  // One card per subscriber: "Change card" - the card screen, then back to this row.
+  // One default card per subscriber (`MULTI_BILLING_ACCOUNTS` off, the user 2026-12-14): the
+  // card is shown read only - cards are managed on the Billing page - and this is the panel's
+  // "Add card" for a payer with NO card yet: the same sheet, whose form adds their first card.
   const changePaymentMethod = useCallback(
     (entity: PortalEntity) => {
-      if (!MULTI_BILLING_ACCOUNTS) {
-        router.push(BILLING.change({ entity: entity.entity_id }));
-        return;
-      }
       if (!changeBusy) void openAccounts(entity, null);
     },
-    [changeBusy, openAccounts, router],
+    [changeBusy, openAccounts],
   );
   // A cell's Activate. Already on the list: open the row in place (the open row is state, seeded
   // from `?entity=` only on arrival - pushing the URL alone left the row closed, the user,

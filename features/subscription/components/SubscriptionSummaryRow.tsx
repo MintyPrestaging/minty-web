@@ -273,6 +273,8 @@ export function PriceBox({
 /**
  * The card the company is charged to, its network's mark above it in the white chip every card
  * wears (the user, 2026-11-25), as the handover summary's (07-D), and the way to change it.
+ * One default card per subscriber (`MULTI_BILLING_ACCOUNTS` off, the user 2026-12-14) it is
+ * READ ONLY: cards are managed on the Billing page, so there is no "Change card" here.
  */
 function PaymentMethodColumn({
   payment,
@@ -290,11 +292,28 @@ function PaymentMethodColumn({
       <p className="text-xl font-bold text-text-primary" data-payment-method>
         {payment.label}
       </p>
-      {/* "Change" moves the company to another of the payer's accounts; one card per
-          subscriber (`MULTI_BILLING_ACCOUNTS` off) it is "Change card", the one card
-          every entity is charged to (ClickUp z941ac58vx). */}
-      <button type="button" onClick={onChange} className="text-[15px] text-quiet hover:underline">
-        {MULTI_BILLING_ACCOUNTS ? "Change" : "Change card"}
+      {/* "Change" moves the company to another of the payer's accounts. */}
+      {MULTI_BILLING_ACCOUNTS && (
+        <button type="button" onClick={onChange} className="text-[15px] text-quiet hover:underline">
+          Change
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** One default card per subscriber, and the payer has NO card yet: their first, added here
+ * (the accounts sheet's form) - it becomes the default every entity is charged to. */
+function NoCardColumn({ onAdd }: { onAdd: () => void }) {
+  return (
+    <div className="flex flex-col items-end text-right">
+      <p className="text-[15px] text-text-secondary">Payment method</p>
+      <button
+        type="button"
+        onClick={onAdd}
+        className="mt-[19px] text-[15px] font-bold text-quiet hover:underline"
+      >
+        Add card
       </button>
     </div>
   );
@@ -372,10 +391,11 @@ function SummaryPanel({
   const changing = view.panel.kind === "changing";
   // The card on file shows in either form of the panel (the user, 2026-12-14: a confirmed
   // trial's "changing" panel had lost it).
-  const payment =
-    view.paymentMethod && !readOnly ? (
-      <PaymentMethodColumn payment={view.paymentMethod} onChange={onChangePaymentMethod} />
-    ) : null;
+  const payment = readOnly ? null : view.paymentMethod ? (
+    <PaymentMethodColumn payment={view.paymentMethod} onChange={onChangePaymentMethod} />
+  ) : !MULTI_BILLING_ACCOUNTS && view.noCard ? (
+    <NoCardColumn onAdd={onChangePaymentMethod} />
+  ) : null;
   return (
     <section
       aria-label="Subscription Summary"

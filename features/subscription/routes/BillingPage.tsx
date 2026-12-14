@@ -4,7 +4,8 @@
  * `/subscription/billing` - one billing account's page (Figma section 08, 08-B). The query
  * string carries `account` (which one; `entity` instead names "the account this company is on",
  * and with neither it is the payer's oldest), `added` (the card the add-card screen just saved,
- * so the page can say what happened - 08-N / 08-S) and the dev-only `fixture` switch (B / H / I
+ * so the page can say what happened - 08-N / 08-S), `charged` (what charging the amount due to
+ * the corrected default card did - "Change card") and the dev-only `fixture` switch (B / H / I
  * / J / N, see the hook).
  */
 
@@ -20,7 +21,7 @@ function Content() {
       accountId={q.get("account")}
       entity={q.get("entity")}
       addedId={q.get("added")}
-      changed={q.get("changed")}
+      charged={q.get("charged")}
       fixture={q.get("fixture")}
     />
   );

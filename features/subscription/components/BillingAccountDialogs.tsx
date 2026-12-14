@@ -60,9 +60,9 @@ import { CardCapturePanel } from "@/features/subscription/components/CardCapture
 import { useSetupIntent, type OpenedAccount } from "@/features/subscription/hooks/useCardForm";
 import {
   ADD_CARD,
-  CHANGE_CARD,
   PAYMENT_METHOD,
   STRIPE_NOTE,
+  shortCardName,
 } from "@/features/subscription/lib/billing";
 import { CardBrandChip } from "@/features/subscription/components/CardBrand";
 import {
@@ -187,25 +187,26 @@ export function AccountPickerDialog({
   const pickable = rows.some((r) => r.account.id === picked && r.block === null);
   const renew = renewable && onCardAdded ? { account: renewable, onAdded: onCardAdded } : null;
   const offerNew = MULTI_BILLING_ACCOUNTS || empty;
-  // ONE ACCOUNT, ONE CARD (owner, 2026-12-12): asked "which account pays" (`targets`) with the
-  // payer's one account, there is nothing to choose - the sheet says what will be charged,
-  // "Charged to Visa ending in 4242", read only, with "Change card" ("Add card" with none), and
-  // Confirm. The card form replaces the card (the server detaches the old one), then the change
-  // the sheet was asked for carries on, on it (`onCardAdded`). With the switch off this is the
-  // ONLY sheet whatever reaches it (2026-12-14): asked to show accounts (no `targets`), or handed
-  // more than one, it shows the one the company is on (`currentId`), else the first - never a
-  // list, never "New billing account". With none, the form below opens as "Add card".
+  // ONE ACCOUNT, ONE DEFAULT CARD (Rebecca, 2026-12-12; corrected 2026-12-14): asked "which
+  // account pays" (`targets`) with the payer's one account, there is nothing to choose - the
+  // sheet says what will be charged, the default card's mark and "Visa 4242", READ ONLY, and
+  // Confirm. Cards are managed on the Billing page only (the user, 2026-12-14): no "Change card"
+  // and no picker here; only a payer with NO card yet is offered "Add card", whose card (the
+  // first) becomes the default, and the change the sheet was asked for carries on, on it
+  // (`onCardAdded`). With the switch off this is the ONLY sheet whatever reaches it: asked to
+  // show accounts (no `targets`), or handed more than one, it shows the one the company is on
+  // (`currentId`), else the first - never a list, never "New billing account". With none, the
+  // form below opens as "Add card".
   const oneCard = !MULTI_BILLING_ACCOUNTS && rows.length > 0;
   const oneRow = oneCard ? (rows.find((r) => r.account.id === currentId) ?? rows[0]) : null;
-  const cardOn = oneRow && onCardAdded ? { account: oneRow.account, onAdded: onCardAdded } : null;
+  const cardOn =
+    oneRow && onCardAdded && oneRow.account.cards.length === 0
+      ? { account: oneRow.account, onAdded: onCardAdded }
+      : null;
 
   const carded = cardOn ?? renew;
   if (carding && carded) {
-    const title = cardOn
-      ? cardOn.account.card
-        ? CHANGE_CARD
-        : ADD_CARD
-      : addCardTo(carded.account.name);
+    const title = cardOn ? ADD_CARD : addCardTo(carded.account.name);
     return (
       <SheetFrame
         size="form"
@@ -258,7 +259,9 @@ export function AccountPickerDialog({
           <div className="min-w-0 flex-1">
             <p className="text-[13px] text-text-muted">{CHARGED_TO}</p>
             <p className="text-[15px] font-bold text-text-primary" data-charged-to>
-              {accountCardLine(account)}
+              {account.card
+                ? shortCardName(account.card.brand_label, account.card.last4)
+                : accountCardLine(account)}
             </p>
           </div>
           {block && block !== "current" && <SheetFlag text={MOVE_BLOCK_LABEL[block]} tone="red" />}
@@ -271,7 +274,7 @@ export function AccountPickerDialog({
             disabled={busy}
             className={SHEET_ADD}
           >
-            {account.card ? CHANGE_CARD : ADD_CARD}
+            {ADD_CARD}
           </button>
         )}
         {error && (

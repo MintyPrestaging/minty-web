@@ -133,6 +133,8 @@ export type SummaryView = {
   trialNotice: boolean;
   panel: SummaryPanel;
   paymentMethod: SummaryPayment | null;
+  /** The payer's wallet was read and holds no card at all: the panel offers "Add card". */
+  noCard: boolean;
   footer: RowFooterFacts;
   /** Set while a tick is pending: the "Confirm Subscription Change" button. */
   pendingChange: PendingChange | null;
@@ -556,6 +558,7 @@ export function buildSummaryView(
     trialNotice,
     panel,
     paymentMethod,
+    noCard: wallet !== null && wallet.methods.length === 0,
     footer: rowFooter(entity, page),
     pendingChange,
   };

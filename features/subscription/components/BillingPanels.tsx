@@ -40,7 +40,6 @@ import {
   AMOUNT,
   BILL_TO,
   CHANGE_BILLING_DETAILS,
-  CHANGE_CARD,
   DUE_IMMEDIATELY,
   ENTITIES_ON_ACCOUNT,
   ESTIMATED,
@@ -54,7 +53,7 @@ import {
   NO_ENTITIES_ON_ACCOUNT,
   NO_INVOICES,
   PAYMENT_FAILED,
-  PAYMENT_METHOD,
+  CHANGE_CARD,
   PAYMENT_METHODS,
   RETRY_PAYMENT,
   RETRYING,
@@ -72,8 +71,10 @@ import { moduleRoutes } from "@/features/subscription/lib/paths";
 
 const MENU_LABEL: Record<CardMenuItem, string> = {
   set_default: "Set as default",
-  edit: "Edit",
-  delete: "Delete",
+  // One default card per subscriber (the user, 2026-12-14): a card's details are corrected by
+  // "Change card", and a saved card is "Remove"d.
+  edit: MULTI_BILLING_ACCOUNTS ? "Edit" : CHANGE_CARD,
+  delete: MULTI_BILLING_ACCOUNTS ? "Delete" : "Remove",
 };
 
 const CHIP: Record<CardRow["chip"], string> = {
@@ -460,77 +461,6 @@ export function NoCardPanel({
 }
 
 /**
- * 08-B's second block, ONE CARD PER SUBSCRIBER (owner, 2026-12-12; `MULTI_BILLING_ACCOUNTS`
- * off): the one card every entity the payer pays for is charged to, and one button - "Change
- * card" (it replaces the card; the old one is removed from Minty), or "Add card" with none. No
- * list, no "Default" / "Saved", no menu.
- */
-export function OneCardPanel({
-  row,
-  busy,
-  actionError,
-  accountFailed = false,
-  onChange,
-}: {
-  /** The account's charged card, or null with none. */
-  row: CardRow | null;
-  busy: boolean;
-  actionError: string | null;
-  /** This account's payment failed (08-K): the card is the one to change. */
-  accountFailed?: boolean;
-  onChange: () => void;
-}) {
-  const attention = row ? cardNeedsUpdate(row, accountFailed) : false;
-  return (
-    <section aria-label={PAYMENT_METHOD} aria-busy={busy} className="flex flex-col gap-4">
-      <h2 className="text-[15px] font-bold text-text-primary">{PAYMENT_METHOD}</h2>
-      {row === null ? (
-        <NoCardPanel onAdd={onChange} label={ADD_CARD} />
-      ) : (
-        <div className="flex items-center gap-3 sm:gap-4" data-card={row.card.id}>
-          <CardBrandChip card={row.card} />
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-border-subtle bg-surface-card px-4 py-4 shadow-[0px_2px_8px_0px_rgba(0,0,0,0.06)] sm:flex-nowrap sm:gap-6 sm:px-7">
-            <div className="min-w-0 basis-full sm:basis-auto sm:flex-1">
-              <p className="text-[13px] text-text-muted">{PAYMENT_METHOD}</p>
-              <p className="text-[15px] font-bold text-text-primary [overflow-wrap:anywhere] sm:truncate">
-                {row.title}
-              </p>
-            </div>
-            <div className="sm:min-w-[110px]">
-              <p className="text-[13px] text-text-muted">Expiry date</p>
-              <p
-                className={`text-[15px] font-bold ${
-                  row.chip === "expired" ? "text-status-danger-ink" : "text-text-primary"
-                }`}
-              >
-                {row.expiry ?? "—"}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onChange}
-              data-attention={attention || undefined}
-              className={`h-[38px] shrink-0 whitespace-nowrap rounded-lg border px-4 text-[13px] font-semibold ${
-                attention
-                  ? "border-action-danger text-status-danger-ink"
-                  : "border-border-default text-text-primary"
-              } bg-surface-card hover:bg-surface-sunk`}
-            >
-              {CHANGE_CARD}
-            </button>
-          </div>
-        </div>
-      )}
-      {actionError && (
-        <p role="alert" className="text-[13px] text-status-danger-ink">
-          {actionError}
-        </p>
-      )}
-    </section>
-  );
-}
-
-/**
  * 08-B's second block: this account's cards. Also a top card of the page, so it opens the same
  * billing-account picker as `NextBillingCard` does (`onPick`) - anywhere on it that is not one
  * of its own controls (`fromControl`: "Add a payment method", a card's "Update card" menu).
@@ -598,7 +528,7 @@ export function PaymentMethodsPanel({
       </div>
 
       {rows.length === 0 ? (
-        <NoCardPanel onAdd={onAdd} />
+        <NoCardPanel onAdd={onAdd} label={MULTI_BILLING_ACCOUNTS ? undefined : ADD_CARD} />
       ) : (
         <>
           <ul className="flex flex-col gap-4">
