@@ -414,43 +414,46 @@ export function useSubscriptionRequests({
     );
   }, []);
 
-  const accept = useCallback(async (accountOverride?: string) => {
-    const chosenId = accountOverride ?? reviewed?.account?.id ?? null;
-    // Before anyone confirms the company's billing, accepting only makes this person its
-    // subscriber (owner, 2026-11-13): no account, no module choice - the whole company moves.
-    const unconfirmed = row?.billing_confirmed === false;
-    if (!row || busy || row.blockers.length > 0) return;
-    if (!chosenId && !unconfirmed) {
-      // No card to bill: Confirm opens the Add card sheet instead of being shut.
-      resumeAccept.current = true;
+  const accept = useCallback(
+    async (accountOverride?: string) => {
+      const chosenId = accountOverride ?? reviewed?.account?.id ?? null;
+      // Before anyone confirms the company's billing, accepting only makes this person its
+      // subscriber (owner, 2026-11-13): no account, no module choice - the whole company moves.
+      const unconfirmed = row?.billing_confirmed === false;
+      if (!row || busy || row.blockers.length > 0) return;
+      if (!chosenId && !unconfirmed) {
+        // No card to bill: Confirm opens the Add card sheet instead of being shut.
+        resumeAccept.current = true;
+        setActionError(null);
+        setStep("payment");
+        return;
+      }
+      const taking = reviewed?.taking ?? [];
+      const offered = reviewed?.offered ?? [];
+      setBusy(true);
       setActionError(null);
-      setStep("payment");
-      return;
-    }
-    const taking = reviewed?.taking ?? [];
-    const offered = reviewed?.offered ?? [];
-    setBusy(true);
-    setActionError(null);
-    try {
-      // Sent only when it is a CHOICE. Unchanged, the whole company goes, and omitting the
-      // field says exactly that rather than re-listing what the API would read anyway.
-      const chose = taking.length < offered.length;
-      await respondToTransfer(
-        row.id,
-        true,
-        unconfirmed || !chosenId
-          ? {}
-          : { codes: chose ? taking : undefined, billingGroupId: chosenId },
-      );
-      router.push(
-        `${PORTAL.subscriptions}?entity=${encodeURIComponent(row.entity_id)}&transferred=1`,
-      );
-    } catch (err) {
-      // Retrying is safe: the API adopts an invoice already paid under the request's key.
-      setActionError(sentence(err, RESPOND_FAILED));
-      setBusy(false);
-    }
-  }, [row, busy, router, reviewed]);
+      try {
+        // Sent only when it is a CHOICE. Unchanged, the whole company goes, and omitting the
+        // field says exactly that rather than re-listing what the API would read anyway.
+        const chose = taking.length < offered.length;
+        await respondToTransfer(
+          row.id,
+          true,
+          unconfirmed || !chosenId
+            ? {}
+            : { codes: chose ? taking : undefined, billingGroupId: chosenId },
+        );
+        router.push(
+          `${PORTAL.subscriptions}?entity=${encodeURIComponent(row.entity_id)}&transferred=1`,
+        );
+      } catch (err) {
+        // Retrying is safe: the API adopts an invoice already paid under the request's key.
+        setActionError(sentence(err, RESPOND_FAILED));
+        setBusy(false);
+      }
+    },
+    [row, busy, router, reviewed],
+  );
   useEffect(() => {
     acceptRef.current = accept;
   }, [accept]);
