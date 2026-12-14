@@ -7,6 +7,9 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { ReactNode } from "react";
+
+import { ToastProvider } from "@/components/ui/Toast";
 import { setAuth } from "@/lib/auth";
 
 import {
@@ -34,6 +37,11 @@ function reply(status: number, body: unknown): Response {
 }
 
 describe("useTransferSubscription", () => {
+  // The hook toasts (Resend request): the app mounts the provider in app/layout.tsx.
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <ToastProvider>{children}</ToastProvider>
+  );
+
   const fetchMock = vi.fn<typeof fetch>();
   const posts: { path: string; body: unknown }[] = [];
 
@@ -66,7 +74,7 @@ describe("useTransferSubscription", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("without a company says so and reads nothing", () => {
-    const { result } = renderHook(() => useTransferSubscription({ entityId: null }));
+    const { result } = renderHook(() => useTransferSubscription({ entityId: null }), { wrapper });
     expect(result.current.status).toBe("error");
     expect(result.current.error).toBe(NO_COMPANY);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -74,7 +82,9 @@ describe("useTransferSubscription", () => {
 
   it("reads the options; a pick shows its own quote; the current payer cannot be picked", async () => {
     serve(SUBSCRIBER_OPTIONS);
-    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }));
+    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }), {
+      wrapper,
+    });
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(result.current.entityName).toBe("Company B Limited");
     expect(result.current.candidates.map((c) => c.name)).toEqual([
@@ -95,21 +105,27 @@ describe("useTransferSubscription", () => {
 
   it("a company that is not the payer's is refused in the API's words", async () => {
     serve({ status: 404, error: "That entity isn't on your billing account." });
-    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }));
+    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }), {
+      wrapper,
+    });
     await waitFor(() => expect(result.current.status).toBe("error"));
     expect(result.current.error).toBe("That entity isn't on your billing account.");
   });
 
   it("a network failure gets the house sentence", async () => {
     fetchMock.mockRejectedValue(new TypeError("offline"));
-    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }));
+    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }), {
+      wrapper,
+    });
     await waitFor(() => expect(result.current.status).toBe("error"));
     expect(result.current.error).toBe(TRANSFER_LOAD_FAILED);
   });
 
   it("blockers are shown and disable the request", async () => {
     serve(SUBSCRIBER_OPTIONS_BLOCKED);
-    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }));
+    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }), {
+      wrapper,
+    });
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(result.current.blockers).toHaveLength(1);
     act(() => result.current.select("u-jiwon"));
@@ -118,7 +134,9 @@ describe("useTransferSubscription", () => {
 
   it("Request transfer posts the pick and lands on Transfer requested", async () => {
     serve(SUBSCRIBER_OPTIONS);
-    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }));
+    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }), {
+      wrapper,
+    });
     await waitFor(() => expect(result.current.status).toBe("ready"));
     act(() => result.current.select("u-jiwon"));
     await act(() => result.current.request());
@@ -138,7 +156,9 @@ describe("useTransferSubscription", () => {
         body: { error: "That person needs a saved payment method before they can take this over." },
       },
     });
-    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }));
+    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }), {
+      wrapper,
+    });
     await waitFor(() => expect(result.current.status).toBe("ready"));
     act(() => result.current.select("u-daniel"));
     await act(() => result.current.request());
@@ -153,7 +173,9 @@ describe("useTransferSubscription", () => {
         body: { error: "There's already a handover waiting on this entity." },
       },
     });
-    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }));
+    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }), {
+      wrapper,
+    });
     await waitFor(() => expect(result.current.status).toBe("ready"));
     act(() => result.current.setInvite("new@oliveandvine.com"));
     await act(() => result.current.sendInvite());
@@ -188,14 +210,18 @@ describe("useTransferSubscription", () => {
         since: "2026-12-12T03:00:00Z",
       },
     });
-    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }));
+    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }), {
+      wrapper,
+    });
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(result.current.pending?.email).toBe("new@oliveandvine.com");
   });
 
   it("an offer waiting: who, since when; Withdraw posts, tells, and Done reads again", async () => {
     serve(SUBSCRIBER_OPTIONS_PENDING);
-    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }));
+    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }), {
+      wrapper,
+    });
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(result.current.pending?.name).toBe("Jiwon Kim");
     expect(result.current.canRequest).toBe(false);
@@ -218,17 +244,52 @@ describe("useTransferSubscription", () => {
     expect(result.current.pending).toBeNull();
   });
 
+  it("Resend posts the offer again and reads nothing again: the offer is unchanged", async () => {
+    serve(SUBSCRIBER_OPTIONS_PENDING);
+    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    const calls = fetchMock.mock.calls.length;
+    await act(() => result.current.resend());
+    expect(posts).toEqual([
+      { path: "/api/me/subscriptions/transfer/resend", body: { transfer: "t-9" } },
+    ]);
+    expect(fetchMock.mock.calls.length).toBe(calls + 1);
+    expect(result.current.sendError).toBeNull();
+    expect(result.current.resending).toBe(false);
+    expect(result.current.pending?.name).toBe("Jiwon Kim");
+  });
+
+  it("a refused resend says why", async () => {
+    serve(SUBSCRIBER_OPTIONS_PENDING, {
+      "/api/me/subscriptions/transfer/resend": {
+        status: 422,
+        body: { error: "That handover isn't open any more." },
+      },
+    });
+    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    await act(() => result.current.resend());
+    expect(result.current.sendError).toBe("That handover isn't open any more.");
+  });
+
   it("Cancel / Back land on the company's row in the list", async () => {
     serve(SUBSCRIBER_OPTIONS);
-    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }));
+    const { result } = renderHook(() => useTransferSubscription({ entityId: "e-company-b" }), {
+      wrapper,
+    });
     await waitFor(() => expect(result.current.status).toBe("ready"));
     act(() => result.current.backToRow());
     expect(push).toHaveBeenCalledWith("/subscription/subscriptions?entity=e-company-b");
   });
 
   it("?fixture= serves a frame without the API outside production", async () => {
-    const { result } = renderHook(() =>
-      useTransferSubscription({ entityId: "e-company-b", fixture: "C" }),
+    const { result } = renderHook(
+      () => useTransferSubscription({ entityId: "e-company-b", fixture: "C" }),
+      { wrapper },
     );
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(fetchMock).not.toHaveBeenCalled();

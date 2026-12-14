@@ -17,13 +17,16 @@
  * a member of the entity as if picked, or - with an admin invitation, one email - to anybody else.
  *
  * Landings: *Request transfer* and *Send request* → 07-B ("Transfer requested"); *Withdraw request* → 07-K's
- * modal, whose Done reads the screen again (07-A). *Cancel* / *Back* → the list with this
+ * modal, whose Done reads the screen again (07-A); *Resend request* sends the same email again
+ * and says so in a toast - nothing on the offer changes, so nothing is read again (the owner,
+ * 2026-12-14: no limit, the deadline stays). *Cancel* / the header's *Back* → the list with this
  * company's row open (the design's M-frame). `fixture`: dev-only, `?fixture=A|C|BLOCKED`.
  */
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
+import { useToast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/apiClient";
 import { isEmail } from "@minty/shared/emailInput";
 
@@ -32,12 +35,14 @@ import {
   fetchSubscriberOptions,
   initiateTransfer,
   inviteAndTransfer,
+  resendTransfer,
   type SubscriberCandidate,
   type SubscriberOptions,
 } from "@/features/subscription/api/payerPortal";
 import { PORTAL, moduleRoutes } from "@/features/subscription/lib/paths";
 import {
   NO_COMPANY,
+  REQUEST_RESENT,
   paidThrough,
   pendingRecipient,
   responsibilityNote,
@@ -83,6 +88,9 @@ export type UseTransferSubscriptionResult = {
   /** 07-B: the request went out to this address. */
   requested: { email: string } | null;
   withdraw: () => Promise<void>;
+  /** 07-C's Resend request: the same email again, told in a toast. */
+  resend: () => Promise<void>;
+  resending: boolean;
   /** 07-K: the request was withdrawn; Done reads the screen again. */
   withdrawn: boolean;
   dismissWithdrawn: () => void;
@@ -112,6 +120,7 @@ export function useTransferSubscription({
   fixture,
 }: UseTransferSubscriptionArgs): UseTransferSubscriptionResult {
   const router = useRouter();
+  const { showToast } = useToast();
   const [status, setStatus] = useState<TransferStatus>(entityId ? "loading" : "error");
   const [error, setError] = useState<string | null>(entityId ? null : NO_COMPANY);
   const [options, setOptions] = useState<SubscriberOptions | null>(null);
@@ -124,6 +133,7 @@ export function useTransferSubscription({
   const [sendError, setSendError] = useState<string | null>(null);
   const [requested, setRequested] = useState<{ email: string } | null>(null);
   const [withdrawn, setWithdrawn] = useState(false);
+  const [resending, setResending] = useState(false);
 
   useEffect(() => {
     if (!entityId) return;
@@ -205,7 +215,7 @@ export function useTransferSubscription({
 
   const withdraw = useCallback(async () => {
     const id = options?.pending_transfer?.id;
-    if (!id || busy) return;
+    if (!id || busy || resending) return;
     setBusy(true);
     setSendError(null);
     try {
@@ -216,7 +226,22 @@ export function useTransferSubscription({
     } finally {
       setBusy(false);
     }
-  }, [options, busy]);
+  }, [options, busy, resending]);
+
+  const resend = useCallback(async () => {
+    const id = options?.pending_transfer?.id;
+    if (!id || busy || resending) return;
+    setResending(true);
+    setSendError(null);
+    try {
+      await resendTransfer(id);
+      showToast(REQUEST_RESENT, "success");
+    } catch (err) {
+      setSendError(sentence(err, TRANSFER_SEND_FAILED));
+    } finally {
+      setResending(false);
+    }
+  }, [options, busy, resending, showToast]);
 
   const dismissWithdrawn = useCallback(() => {
     setWithdrawn(false);
@@ -249,6 +274,8 @@ export function useTransferSubscription({
     canRequest,
     requested,
     withdraw,
+    resend,
+    resending,
     withdrawn,
     dismissWithdrawn,
     reload,

@@ -43,7 +43,10 @@ export const BECOMES_ADMIN = "becomes admin on accepting";
 export const JOINS_AS_ADMIN_NOTE = "Accepting also makes you an admin of this entity.";
 export const REQUEST_TRANSFER = "Request transfer";
 export const WITHDRAW_REQUEST = "Withdraw request";
-export const REQUEST_WAITING = "A request is already waiting.";
+export const REQUEST_WAITING = "A request is already sent.";
+/** 07-C: the same request email again, as often as wanted; its deadline stays (owner, 2026-12-14). */
+export const RESEND_REQUEST = "Resend request";
+export const REQUEST_RESENT = "Request sent again.";
 export const NO_MEMBERS =
   "Nobody else is in this entity yet. Invite someone below to send them the request.";
 export const NO_COMPANY = "No entity was picked. Open this from a row on Manage Subscriptions.";
@@ -117,9 +120,10 @@ export function responsibilityNote(entityName: string, paidUntil: Date | null): 
 }
 
 /**
- * The person an offer is waiting on, from the candidates (the API names them by id). Someone
- * invited with the request (invite + transfer) is on no list until they join: the API names
- * them in `to_name` - their address.
+ * The person an offer is waiting on, from the candidates (the API names them by id). Anyone
+ * else - someone invited with the request (invite + transfer), on no list until they join, or a
+ * member no longer listed - is named from the offer: `to_name` (their name, or the invited
+ * address) and `to_email`.
  */
 export function pendingRecipient(
   options: SubscriberOptions,
@@ -132,10 +136,11 @@ export function pendingRecipient(
   const since = utcDay(pending.since);
   if (person) return { ...person, since };
   const named = pending.to_name ?? "";
+  const isAddress = named.includes("@");
   return {
     id: pending.to_user_id ?? "",
-    name: "",
-    email: named.includes("@") ? named : "",
+    name: isAddress ? "" : named,
+    email: pending.to_email || (isAddress ? named : ""),
     is_current: false,
     since,
   };
@@ -156,15 +161,21 @@ export function roleNote(person: SubscriberCandidate): string | null {
   return `${role} · ${BECOMES_ADMIN}`;
 }
 
-/** "Sent 26 Aug 2026 to Jiwon Kim. Nothing has changed and you are still the subscriber. …" */
+/**
+ * 07-C (the owner, 2026-12-14): "Transfer request sent to Jiwon Kim (jiwon@co.com) on 26 Aug
+ * 2026." - the name and the address, or whichever is known, and the day it was first sent.
+ */
 export function pendingSentence(recipient: {
   name: string;
   email: string;
   since: Date | null;
 }): string {
-  const who = recipient.name || recipient.email || "them";
-  const when = recipient.since ? ` ${shortDate(recipient.since)}` : "";
-  return `Sent${when} to ${who}. Nothing has changed and you are still the subscriber. Withdraw it if you want to ask somebody else.`;
+  const who =
+    recipient.name && recipient.email
+      ? `${recipient.name} (${recipient.email})`
+      : recipient.name || recipient.email || "them";
+  const when = recipient.since ? ` on ${shortDate(recipient.since)}` : "";
+  return `Transfer request sent to ${who}${when}.`;
 }
 
 export const NO_PENDING_CHANGES = "No pending changes";

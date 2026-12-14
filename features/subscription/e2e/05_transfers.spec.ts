@@ -116,7 +116,7 @@ test.describe("transfers", () => {
     );
   });
 
-  test("07-C → 07-K: a request already waiting is withdrawn, then the picker is back", async ({
+  test("07-C → 07-K: a request already sent is withdrawn, then the picker is back", async ({
     page,
   }) => {
     let options = SUBSCRIBER_OPTIONS_PENDING;
@@ -133,9 +133,12 @@ test.describe("transfers", () => {
       entity_id: "",
     });
     const pending = body(page).getByRole("region", { name: "Request pending" });
-    await expect(pending).toContainText("A request is already waiting.");
-    await expect(pending).toContainText("to Jiwon Kim.");
-    await expect(pending).toContainText("Pending");
+    await expect(pending).toContainText("A request is already sent.");
+    await expect(pending).toContainText(
+      "Transfer request sent to Jiwon Kim (jiwon.kim@oliveandvine.com) on",
+    );
+    await expect(pending).not.toContainText("Pending");
+    await expect(pending.getByRole("button", { name: "Resend request" })).toBeVisible();
     await pending.getByRole("button", { name: "Withdraw request" }).click();
     expect(posts).toEqual([{ transfer: "t-9" }]);
     const told = page.getByRole("dialog", { name: "Transfer request has been withdrawn" });
@@ -143,6 +146,31 @@ test.describe("transfers", () => {
     await told.getByRole("button", { name: "Done" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(body(page).getByRole("region", { name: "Select new subscriber" })).toBeVisible();
+  });
+
+  test("07-C: Resend request sends it again and says so; Back is in the header", async ({
+    page,
+  }) => {
+    await page.route(`${SUBSCRIPTION_API_URL}/api/me/subscriptions/subscriber-options?*`, (route) =>
+      route.fulfill(json(SUBSCRIBER_OPTIONS_PENDING)),
+    );
+    const posts: unknown[] = [];
+    await page.route(`${SUBSCRIPTION_API_URL}/api/me/subscriptions/transfer/resend`, (route) => {
+      posts.push(route.request().postDataJSON());
+      return route.fulfill(
+        json({ ok: true, message: "The handover request has been sent again." }),
+      );
+    });
+    await handoff(page, creds(), "/subscription/subscriptions/subscriber?entity=e-company-b", {
+      entity_id: "",
+    });
+    const pending = body(page).getByRole("region", { name: "Request pending" });
+    await pending.getByRole("button", { name: "Resend request" }).click();
+    await expect(page.getByText("Request sent again.")).toBeVisible();
+    expect(posts).toEqual([{ transfer: "t-9" }]);
+    await expect(pending).toBeVisible();
+    await page.getByRole("button", { name: "Back to the previous page" }).click();
+    await page.waitForURL((u) => u.pathname === "/subscription/subscriptions");
   });
 
   test("07-F: nothing waiting for the recipient", async ({ page }) => {

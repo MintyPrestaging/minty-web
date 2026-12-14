@@ -70,10 +70,19 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+// The screen toasts (Resend request): the app mounts the provider in app/layout.tsx.
+function renderTransfer(entityId: string | null) {
+  return render(
+    <ToastProvider>
+      <TransferSubscriptionScreen entityId={entityId} />
+    </ToastProvider>,
+  );
+}
+
 describe("TransferSubscriptionScreen", () => {
   it("07-A: the picker - the current payer tagged and unpickable, the quote under the pick, Cancel to the row", async () => {
     serve({ "GET /api/me/subscriptions/subscriber-options": SUBSCRIBER_OPTIONS });
-    render(<TransferSubscriptionScreen entityId="e-company-b" />);
+    renderTransfer("e-company-b");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Transfer Subscription");
     await screen.findByRole("heading", { level: 2, name: "Company B Limited" });
     const picker = screen.getByRole("region", { name: "Select new subscriber" });
@@ -96,7 +105,7 @@ describe("TransferSubscriptionScreen", () => {
   // as an admin), so the line under it says so - and there is no second step to come back for.
   it("07-A: under Send request, a line says one email both invites and asks", async () => {
     serve({ "GET /api/me/subscriptions/subscriber-options": SUBSCRIBER_OPTIONS });
-    render(<TransferSubscriptionScreen entityId="e-company-b" />);
+    renderTransfer("e-company-b");
     await screen.findByRole("heading", { level: 2, name: "Company B Limited" });
 
     const note = "They'll get one email to accept the transfer and join this entity as an admin.";
@@ -106,7 +115,7 @@ describe("TransferSubscriptionScreen", () => {
 
   it("07-A2: Send request is a finger's size (44px)", async () => {
     serve({ "GET /api/me/subscriptions/subscriber-options": SUBSCRIBER_OPTIONS });
-    render(<TransferSubscriptionScreen entityId="e-company-b" />);
+    renderTransfer("e-company-b");
     await screen.findByRole("heading", { level: 2, name: "Company B Limited" });
     expect(screen.getByRole("button", { name: "Send request" }).className).toMatch(
       /(^| )min-h-11( |$)/,
@@ -122,7 +131,7 @@ describe("TransferSubscriptionScreen", () => {
         ),
       },
     });
-    render(<TransferSubscriptionScreen entityId="e-company-b" />);
+    renderTransfer("e-company-b");
     const picker = await screen.findByRole("region", { name: "Select new subscriber" });
     expect(within(picker).getByText("Cashier · becomes admin on accepting")).toBeInTheDocument();
     expect(within(picker).getAllByText(/becomes admin/)).toHaveLength(1);
@@ -136,7 +145,7 @@ describe("TransferSubscriptionScreen", () => {
         message: "The handover request has been sent.",
       },
     });
-    render(<TransferSubscriptionScreen entityId="e-company-b" />);
+    renderTransfer("e-company-b");
     const picker = await screen.findByRole("region", { name: "Select new subscriber" });
     await userEvent.type(
       within(picker).getByLabelText("Invite someone new"),
@@ -151,7 +160,7 @@ describe("TransferSubscriptionScreen", () => {
 
   it("07-B: Request transfer lands on Transfer requested, Back to the company's row", async () => {
     serve({ "GET /api/me/subscriptions/subscriber-options": SUBSCRIBER_OPTIONS });
-    render(<TransferSubscriptionScreen entityId="e-company-b" />);
+    renderTransfer("e-company-b");
     const picker = await screen.findByRole("region", { name: "Select new subscriber" });
     await userEvent.click(within(picker).getByRole("radio", { name: /Rebecca Park/ }));
     await userEvent.click(within(picker).getByRole("button", { name: "Request transfer" }));
@@ -167,7 +176,7 @@ describe("TransferSubscriptionScreen", () => {
     expect(push).toHaveBeenCalledWith("/subscription/subscriptions?entity=e-company-b");
   });
 
-  it("07-C / 07-K: a request waiting - who and since when, Withdraw tells in a modal, Done reads again", async () => {
+  it("07-C / 07-K: a request already sent - to whom and when, Back in the header, Withdraw tells in a modal, Done reads again", async () => {
     let options = SUBSCRIBER_OPTIONS_PENDING;
     fetchMock.mockImplementation(async (input, init) => {
       const url = new URL(String(input));
@@ -175,12 +184,23 @@ describe("TransferSubscriptionScreen", () => {
       if (url.pathname.endsWith("/subscriber-options")) return reply(200, options);
       return reply(404, { error: "not_found" });
     });
-    render(<TransferSubscriptionScreen entityId="e-company-b" />);
+    renderTransfer("e-company-b");
     const pending = await screen.findByRole("region", { name: "Request pending" });
-    expect(within(pending).getByText("A request is already waiting.")).toBeInTheDocument();
-    expect(within(pending).getByText(/^Sent .* to Jiwon Kim\./)).toBeInTheDocument();
-    expect(within(pending).getByText("Pending")).toBeInTheDocument();
+    expect(within(pending).getByText("A request is already sent.")).toBeInTheDocument();
+    expect(
+      within(pending).getByText(
+        /^Transfer request sent to Jiwon Kim \(jiwon\.kim@oliveandvine\.com\) on .+\.$/,
+      ),
+    ).toBeInTheDocument();
+    // The person's row and its Pending tag are gone (the owner, 2026-12-14), and so is the
+    // panel's own Back: the way back is the header's.
+    expect(within(pending).queryByText("Pending")).toBeNull();
+    expect(within(pending).queryByRole("button", { name: "Back" })).toBeNull();
+    expect(within(pending).getByRole("button", { name: "Resend request" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Select new subscriber" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Back to the previous page" }));
+    expect(push).toHaveBeenCalledWith("/subscription/subscriptions?entity=e-company-b");
 
     options = SUBSCRIBER_OPTIONS;
     await userEvent.click(within(pending).getByRole("button", { name: "Withdraw request" }));
@@ -196,8 +216,55 @@ describe("TransferSubscriptionScreen", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("07-C: Resend request sends the same request again, says so, and changes nothing on screen", async () => {
+    const posts: { path: string; body: unknown }[] = [];
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      if (init?.method === "POST") {
+        posts.push({ path: url.pathname, body: JSON.parse(String(init.body)) });
+        return reply(200, { ok: true, message: "The handover request has been sent again." });
+      }
+      if (url.pathname.endsWith("/subscriber-options"))
+        return reply(200, SUBSCRIBER_OPTIONS_PENDING);
+      return reply(404, { error: "not_found" });
+    });
+    renderTransfer("e-company-b");
+    const pending = await screen.findByRole("region", { name: "Request pending" });
+    const reads = fetchMock.mock.calls.length;
+
+    await userEvent.click(within(pending).getByRole("button", { name: "Resend request" }));
+
+    expect(await screen.findByText("Request sent again.")).toBeInTheDocument();
+    expect(posts).toEqual([
+      { path: "/api/me/subscriptions/transfer/resend", body: { transfer: "t-9" } },
+    ]);
+    expect(fetchMock.mock.calls.length).toBe(reads + 1);
+    expect(screen.getByRole("region", { name: "Request pending" })).toBeInTheDocument();
+    // No limit (the owner, 2026-12-14): it can be pressed again.
+    expect(within(pending).getByRole("button", { name: "Resend request" })).toBeEnabled();
+  });
+
+  it("07-C: a refused resend says why, under the buttons", async () => {
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      if (init?.method === "POST")
+        return reply(422, { error: "That handover isn't open any more." });
+      if (url.pathname.endsWith("/subscriber-options"))
+        return reply(200, SUBSCRIBER_OPTIONS_PENDING);
+      return reply(404, { error: "not_found" });
+    });
+    renderTransfer("e-company-b");
+    const pending = await screen.findByRole("region", { name: "Request pending" });
+
+    await userEvent.click(within(pending).getByRole("button", { name: "Resend request" }));
+
+    expect(await within(pending).findByRole("alert")).toHaveTextContent(
+      "That handover isn't open any more.",
+    );
+  });
+
   it("without a company, says so", () => {
-    render(<TransferSubscriptionScreen entityId={null} />);
+    renderTransfer(null);
     expect(screen.getByRole("alert")).toHaveTextContent("No entity was picked.");
   });
 });

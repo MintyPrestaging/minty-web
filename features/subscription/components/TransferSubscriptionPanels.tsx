@@ -5,8 +5,9 @@
  * SUBSCRIBER FOR THIS ENTITY", a row per member with the current payer tagged and a member below
  * admin marked "becomes admin on accepting", "Invite someone new" (sends the request with an
  * invitation - the owner, 2026-12-12), Cancel / Request transfer - beside Minty handing the papers to Lemon;
- * the pending state - the amber notice, the person with a Pending tag, Back / Withdraw request
- * - beside Minty with a clock; and "Transfer requested", Lemon stamping the papers. Everything
+ * the pending state - the amber notice ("A request is already sent." - to whom, when), Resend
+ * request / Withdraw request, the way back in the header (the owner, 2026-12-14) - beside Minty
+ * with a clock; and "Transfer requested", Lemon stamping the papers. Everything
  * shown is the hook's (`useTransferSubscription`).
  */
 
@@ -21,6 +22,7 @@ import {
   PICK_HEADING,
   REQUEST_TRANSFER,
   REQUEST_WAITING,
+  RESEND_REQUEST,
   SEND_REQUEST,
   WITHDRAW_REQUEST,
   pendingSentence,
@@ -247,16 +249,19 @@ export function SubscriberPicker({
 export function PendingRequestPanel({
   recipient,
   busy,
+  resending,
   sendError,
-  onBack,
+  onResend,
   onWithdraw,
 }: {
   recipient: { name: string; email: string; since: Date | null };
   busy: boolean;
+  resending: boolean;
   sendError: string | null;
-  onBack: () => void;
+  onResend: () => void;
   onWithdraw: () => void;
 }) {
+  const working = busy || resending;
   return (
     <section aria-label="Request pending" className="flex w-full max-w-[760px] flex-col gap-6">
       <div
@@ -264,41 +269,22 @@ export function PendingRequestPanel({
         className="rounded-lg border border-status-warning-ink/30 bg-status-warning-bg px-5 py-4 text-[15px] text-status-warning-ink"
       >
         <p className="font-bold">{REQUEST_WAITING}</p>
-        <p className="mt-1">{pendingSentence(recipient)}</p>
-      </div>
-      <div className="flex items-center justify-between gap-4 rounded-lg border border-border-default bg-surface-card px-8 py-5">
-        <div className="min-w-0">
-          {recipient.name ? (
-            <>
-              <p className="truncate text-[17px] font-semibold text-text-primary">
-                {recipient.name}
-              </p>
-              <p className="truncate text-[15px] text-text-secondary">{recipient.email}</p>
-            </>
-          ) : (
-            // Someone invited with the request has only their address: shown once, whole.
-            <p className="break-all text-[17px] font-semibold text-text-primary">
-              {recipient.email}
-            </p>
-          )}
-        </div>
-        <span className="shrink-0 rounded-md bg-status-neutral-bg px-5 py-2 text-sm font-semibold text-status-neutral-ink">
-          Pending
-        </span>
+        <p className="mt-1 break-words">{pendingSentence(recipient)}</p>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-4">
         <button
           type="button"
-          onClick={onBack}
-          className="h-[52px] w-[150px] rounded-lg border border-border-default bg-surface-card text-[17px] font-semibold text-text-primary hover:bg-surface-sunk"
+          onClick={onResend}
+          disabled={working}
+          className="h-[52px] w-full rounded-lg border border-border-default bg-surface-card text-[17px] font-semibold text-text-primary hover:bg-surface-sunk disabled:opacity-60 sm:w-[240px]"
         >
-          Back
+          {resending ? "Sending…" : RESEND_REQUEST}
         </button>
         <button
           type="button"
           onClick={onWithdraw}
-          disabled={busy}
-          className="h-[52px] w-[240px] rounded-lg border border-action-danger/30 bg-surface-card text-[17px] font-semibold text-status-danger-ink hover:bg-status-danger-bg disabled:opacity-60"
+          disabled={working}
+          className="h-[52px] w-full rounded-lg border border-action-danger/30 bg-surface-card text-[17px] font-semibold text-status-danger-ink hover:bg-status-danger-bg disabled:opacity-60 sm:w-[240px]"
         >
           {busy ? "Withdrawing…" : WITHDRAW_REQUEST}
         </button>

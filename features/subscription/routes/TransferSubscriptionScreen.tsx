@@ -3,8 +3,8 @@
 /**
  * "Transfer Subscription" - the payer's side of a handover, composed (Figma 07-A/B/C/K): the
  * banner, the company, then one of three - the picker beside Minty and Lemon (07-A), the
- * request already waiting beside Minty with a clock (07-C), or "Transfer requested" (07-B) -
- * and the footer sentence. Withdrawing asks nothing and tells with 07-K's modal. `TransferSubscription`
+ * request already sent beside Minty with a clock (07-C: Back in the header, Resend / Withdraw),
+ * or "Transfer requested" (07-B) - and the footer sentence. Withdrawing asks nothing and tells with 07-K's modal. `TransferSubscription`
  * reads the URL and hands the parameters here; the tests render this directly with fixtures.
  */
 
@@ -28,7 +28,12 @@ export function TransferSubscriptionScreen(args: UseTransferSubscriptionArgs) {
 
   return (
     <div className="flex flex-col gap-8 pb-16">
-      <PortalHero title="Transfer Subscription" />
+      {/* The pending state's way back is the header's (the owner, 2026-12-14); the picker has
+          Cancel and 07-B its own button. */}
+      <PortalHero
+        title="Transfer Subscription"
+        onBack={t.pending && !t.requested ? t.backToRow : undefined}
+      />
 
       <section className="flex flex-col gap-6 rounded-xl bg-surface-card px-8 pb-8 pt-10 shadow-[0px_2px_8px_0px_rgba(0,0,0,0.1)]">
         {t.status === "error" ? (
@@ -58,8 +63,9 @@ export function TransferSubscriptionScreen(args: UseTransferSubscriptionArgs) {
                 <PendingRequestPanel
                   recipient={t.pending}
                   busy={t.busy}
+                  resending={t.resending}
                   sendError={t.sendError}
-                  onBack={t.backToRow}
+                  onResend={() => void t.resend()}
                   onWithdraw={() => void t.withdraw()}
                 />
               ) : (

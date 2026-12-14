@@ -84,7 +84,14 @@ export const SUBSCRIBER_OPTIONS: SubscriberOptions = {
 export const SUBSCRIBER_OPTIONS_PENDING: SubscriberOptions = {
   ...SUBSCRIBER_OPTIONS,
   candidates: SUBSCRIBER_OPTIONS.candidates.map((c) => ({ ...c, quote: null, trials: [] })),
-  pending_transfer: { id: "t-9", to_user_id: "u-jiwon", status: "pending", since: iso(-2) },
+  pending_transfer: {
+    id: "t-9",
+    to_user_id: "u-jiwon",
+    to_name: "Jiwon Kim",
+    to_email: "jiwon.kim@oliveandvine.com",
+    status: "pending",
+    since: iso(-2),
+  },
 };
 
 /**

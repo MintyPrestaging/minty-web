@@ -66,15 +66,45 @@ describe("the payer's side", () => {
     expect(who.email).toBe("jiwon.kim@oliveandvine.com");
     expect(who.since).toEqual(utcDay(SUBSCRIBER_OPTIONS_PENDING.pending_transfer!.since));
     expect(pendingSentence(who)).toBe(
-      `Sent ${shortDate(who.since!)} to Jiwon Kim. Nothing has changed and you are still the subscriber. Withdraw it if you want to ask somebody else.`,
+      `Transfer request sent to Jiwon Kim (jiwon.kim@oliveandvine.com) on ${shortDate(who.since!)}.`,
     );
-    // An offer to someone no longer listed still reads.
+    // An offer to someone no longer listed is named from the offer itself (the panel was blank).
     const gone = pendingRecipient({
       ...SUBSCRIBER_OPTIONS_PENDING,
       candidates: SUBSCRIBER_OPTIONS_PENDING.candidates.filter((c) => c.id !== "u-jiwon"),
     })!;
-    expect(gone.name).toBe("");
-    expect(pendingSentence(gone)).toMatch(/to them\./);
+    expect(gone.name).toBe("Jiwon Kim");
+    expect(gone.email).toBe("jiwon.kim@oliveandvine.com");
+    // Someone invited with the request: their address alone, once.
+    const invited = pendingRecipient({
+      ...SUBSCRIBER_OPTIONS_PENDING,
+      pending_transfer: {
+        ...SUBSCRIBER_OPTIONS_PENDING.pending_transfer!,
+        to_user_id: null,
+        to_name: "fresh@co.com",
+        to_email: "fresh@co.com",
+      },
+    })!;
+    expect(invited.name).toBe("");
+    expect(pendingSentence(invited)).toBe(
+      `Transfer request sent to fresh@co.com on ${shortDate(invited.since!)}.`,
+    );
+    // An older API with no address on the offer still names the invitee from to_name.
+    const older = pendingRecipient({
+      ...SUBSCRIBER_OPTIONS_PENDING,
+      pending_transfer: {
+        id: "t-9",
+        to_user_id: null,
+        to_name: "fresh@co.com",
+        status: "pending",
+        since: SUBSCRIBER_OPTIONS_PENDING.pending_transfer!.since,
+      },
+    })!;
+    expect(older.email).toBe("fresh@co.com");
+    // No date: the sentence leaves the "on" out rather than inventing one.
+    expect(pendingSentence({ name: "", email: "", since: null })).toBe(
+      "Transfer request sent to them.",
+    );
   });
 });
 

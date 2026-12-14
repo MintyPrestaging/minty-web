@@ -238,6 +238,8 @@ export type PendingTransfer = {
   to_user_id: string | null;
   /** Who it went to: their name, or the invited address. */
   to_name?: string;
+  /** Their address (the invited one before they have an account) - 07-C says it. */
+  to_email?: string;
   status: string;
   since: string;
 };
@@ -361,6 +363,15 @@ export async function cancelTransfer(transferId: string): Promise<string> {
     json: { transfer: transferId },
   });
   return data?.message || "The handover request has been withdrawn.";
+}
+
+/** 07-C's *Resend request*: the same request email again; the offer's deadline stays. */
+export async function resendTransfer(transferId: string): Promise<string> {
+  const data = await apiFetch<{ message?: string }>("/api/me/subscriptions/transfer/resend", {
+    method: "POST",
+    json: { transfer: transferId },
+  });
+  return data?.message || "The handover request has been sent again.";
 }
 
 /**
