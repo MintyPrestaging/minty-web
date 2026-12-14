@@ -190,11 +190,12 @@ export function SalesMethodsList({
         </p>
       ) : null}
       {/* The methods as full-width rows (the user, 2026-11-27: as onboarding's, rows instead of
-          chips): the grip, the name, the pencil and the bin. */}
+          chips), each a card of its own (the user, 2026-12-14): the grip, the name, the pencil and
+          the bin. */}
       {methods.length ? (
         <ul
           ref={listRef}
-          className="m-0 flex min-w-0 list-none flex-col border-t border-set-line p-0"
+          className="m-0 flex min-w-0 list-none flex-col gap-2 p-0"
           aria-label={`${kind.title} methods`}
         >
           {methods.map((method, index) => {
@@ -204,12 +205,12 @@ export function SalesMethodsList({
                 key={method.id}
                 data-method={method.name}
                 style={lifted ? { transform: `translateY(${drag.dy}px)` } : undefined}
-                className={`relative flex min-h-11 min-w-0 items-center gap-1 border-b border-set-line py-1 last:border-b-0 ${
+                className={`relative flex min-h-11 min-w-0 items-center gap-1 rounded-[12px] border border-set-line px-1 py-1 ${
                   lifted
-                    ? "z-10 rounded-[10px] bg-surface-raised shadow-[0_8px_24px_rgba(0,0,0,0.14)]"
+                    ? "z-10 bg-surface-raised shadow-[0_8px_24px_rgba(0,0,0,0.14)]"
                     : overIdx === index && drag
-                      ? "rounded-[10px] bg-set-pill"
-                      : ""
+                      ? "bg-set-pill"
+                      : "bg-surface-card"
                 }`}
               >
                 {renaming === method.id ? (

@@ -990,12 +990,100 @@ describe("PettyCashSettingsScreen - the sales accounts", () => {
     expect(writes()).toEqual([]);
   });
 
-  // the user, 2026-12-11: a ticked Electronic or Delivery account needs at least one method
+  // the user, 2026-12-14: ticking Electronic or Delivery with an empty list puts its default
+  // methods in it - held like any add, picked from Minty's catalogue (else typed), sent on Save
+  it("ticking an empty account fills its defaults: Visa, Mastercard / Keeta, Foodpanda", async () => {
+    const off = { cash: true, electronic: false, delivery: false };
+    let state = settings({
+      sales_parts: off,
+      sales_methods: { electronic: [], delivery: [] },
+      available: {
+        electronic: [
+          { id: "o1", name: "Octopus" },
+          { id: "mc", name: "Mastercard" },
+          { id: "v1", name: "Visa" },
+        ],
+        // "Food Panda" in the catalogue is still Foodpanda; no Keeta there: typed as the company's
+        delivery: [{ id: "fp", name: "Food Panda" }],
+      },
+    });
+    api({
+      "GET /settings": () => json(state),
+      "GET /settings/xero": () => json(xero()),
+      "PUT /settings/sales": (body) => {
+        state = applySales(state, body as SalesBody);
+        return json({ ...state, message: "Your sales accounts and methods are saved." });
+      },
+    });
+    show();
+    await screen.findByRole("region", { name: "Sales accounts and methods" });
+    const user = userEvent.setup();
+    await user.click(box(/Sales - Electronic Payment/));
+    expect(names("Electronic")).toEqual(["Visa", "Mastercard"]);
+    await user.click(box(/Sales - Delivery/));
+    expect(names("Delivery")).toEqual(["Keeta", "Food Panda"]);
+    expect(card("Electronic").queryByRole("alert")).toBeNull();
+    // the two ticks and four adds, held
+    expect(
+      card("Sales accounts and methods").getByText("6 changes not saved yet"),
+    ).toBeInTheDocument();
+    expect(writes()).toEqual([]);
+    await user.click(save());
+    await waitFor(() =>
+      expect(sent("PUT /settings/sales")).toEqual([
+        {
+          accounts: { cash: true, electronic: true, delivery: true },
+          methods: {
+            electronic: [{ sale_info_id: "v1" }, { sale_info_id: "mc" }],
+            delivery: [{ name: "Keeta" }, { sale_info_id: "fp" }],
+          },
+        },
+      ]),
+    );
+  });
+
+  it("ticking an account that still holds methods adds no defaults", async () => {
+    api({
+      "GET /settings": () =>
+        json(settings({ sales_parts: { cash: true, electronic: true, delivery: false } })),
+      "GET /settings/xero": () => json(xero()),
+    });
+    show();
+    await drawn();
+    const user = userEvent.setup();
+    // Delivery is off but still holds Foodpanda: turned on, it shows just that
+    await user.click(box(/Sales - Delivery/));
+    expect(names("Delivery")).toEqual(["Foodpanda"]);
+    // off and on again keeps the held list as it was
+    await user.click(box(/Sales - Electronic Payment/));
+    await user.click(box(/Sales - Electronic Payment/));
+    expect(names("Electronic")).toEqual(["Visa", "AlipayHK"]);
+  });
+
+  it("says no line under each account's name (the user, 2026-12-14)", async () => {
+    api({
+      "GET /settings": () => json(settings({ sales_parts: ON })),
+      "GET /settings/xero": () => json(xero()),
+    });
+    show();
+    await drawn();
+    const accounts = card("Sales accounts and methods");
+    expect(accounts.queryByText("Notes and coins taken at the counter.")).toBeNull();
+    expect(accounts.queryByText(/Cards, wallets and transfers/)).toBeNull();
+    expect(accounts.queryByText(/Orders through delivery apps/)).toBeNull();
+    // nor the daily report tag, on or off (the user, 2026-12-14)
+    expect(accounts.queryByText(/Shows on your daily report/)).toBeNull();
+    await userEvent.click(box(/Sales - Delivery/));
+    expect(accounts.queryByText("Not on your daily report")).toBeNull();
+  });
+
+  // the user, 2026-12-11: a ticked Electronic or Delivery account needs at least one method - the
+  // defaults (2026-12-14) taken off again leave it empty
   it.each([
     ["Electronic", /Sales - Electronic Payment/, "payment method", "Sales - Electronic Payment"],
     ["Delivery", /Sales - Delivery/, "delivery method", "Sales - Delivery"],
   ] as const)(
-    "ticking %s with no methods says it needs one and Save waits until one is added",
+    "a ticked %s with no methods says it needs one and Save waits until one is added",
     async (title, tick, noun, account) => {
       const off = { cash: true, electronic: title !== "Electronic", delivery: false };
       api({
@@ -1015,6 +1103,10 @@ describe("PettyCashSettingsScreen - the sales accounts", () => {
       await screen.findByRole("region", { name: "Sales accounts and methods" });
       const user = userEvent.setup();
       await user.click(box(tick));
+      // the defaults came in; both taken off, the list is empty again
+      for (const bin of card(title).getAllByRole("button", { name: /^(Delete|Remove) / }))
+        await user.click(bin);
+      expect(card(title).queryByRole("list", { name: `${title} methods` })).toBeNull();
       const said = `Add at least one ${noun}, or untick ${account}.`;
       expect(card(title).getByRole("alert")).toHaveTextContent(said);
       expect(save()).toBeDisabled();

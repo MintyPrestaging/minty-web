@@ -21,6 +21,26 @@ export const METHOD_TYPES: readonly MethodType[] = ["electronic", "delivery"];
 export type SalesMethod = { id: string; name: string; value_name: string; own: boolean };
 export type CatalogueMethod = { id: string; name: string };
 
+/** What an Electronic or Delivery list starts with when its account is ticked while it is empty
+ * (the user, 2026-12-14): held like any add, sent with Save changes. */
+export const DEFAULT_METHODS: Record<MethodType, readonly string[]> = {
+  electronic: ["Visa", "Mastercard"],
+  delivery: ["Keeta", "Foodpanda"],
+};
+
+/** The defaults as adds: Minty's method of that name when the catalogue offers one (case and
+ * spaces aside, so "Food Panda" is Foodpanda), else the name typed as the company's own. */
+export function defaultAdds(
+  type: MethodType,
+  available: CatalogueMethod[],
+): ({ sale_info_id: string } | { name: string })[] {
+  const fold = (n: string) => n.replace(/\s+/g, "").toLowerCase();
+  return DEFAULT_METHODS[type].map((name) => {
+    const minty = available.find((m) => fold(m.name) === fold(name));
+    return minty ? { sale_info_id: minty.id } : { name };
+  });
+}
+
 export type SettingsPermissions = {
   /** The Xero cards' saves (the API's `XERO_RIGHTS`). */
   edit_xero: boolean;
@@ -80,28 +100,19 @@ export type SalesPart = keyof SalesParts;
 export const SALES_PARTS: readonly SalesPart[] = ["cash", "electronic", "delivery"];
 
 /** Each account's words, as onboarding's screen says them (Figma 464:73 rows 1 and 4). */
-export const SALES_ACCOUNT: Record<
-  SalesPart,
-  { name: string; body: string; part: string; icon: string; kept: string }
-> = {
+export const SALES_ACCOUNT: Record<SalesPart, { name: string; icon: string; kept: string }> = {
   cash: {
     name: "Sales - Cash",
-    body: "Notes and coins taken at the counter.",
-    part: "Cash Sales",
     icon: "payments",
     kept: "Your daily report stops asking for cash sales. Past reports keep their cash sales.",
   },
   electronic: {
     name: "Sales - Electronic Payment",
-    body: "Cards, wallets and transfers — Visa, Alipay, FPS…",
-    part: "Electronic Payments",
     icon: "credit_card",
     kept: "Its methods leave your daily report and come back if you turn it on again. Past reports keep their electronic payments.",
   },
   delivery: {
     name: "Sales - Delivery",
-    body: "Orders through delivery apps — Foodpanda, Keeta…",
-    part: "Delivery Sales",
     icon: "local_shipping",
     kept: "Its methods leave your daily report and come back if you turn it on again. Past reports keep their delivery sales.",
   },

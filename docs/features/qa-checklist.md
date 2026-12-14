@@ -160,6 +160,12 @@ run" below).
       listing each one (own: "is deleted"; Minty's: "comes off your list"). _Go back_ sends
       nothing. A refused save keeps every change with the API's sentence. With changes held,
       leaving asks; _Discard changes_ puts the saved lists back.
+- [ ] **Petty Cash Settings - default methods on tick** (2026-12-14), at 360, 768 and 1440: on a
+      company whose Sales - Electronic Payment / Sales - Delivery list is empty, tick it - Visa and
+      Mastercard / Keeta and Foodpanda appear as cards, held ("N changes not saved yet", no
+      write). Turn an account with methods off and on: nothing added. No line or daily-report tag
+      under the account names; each method is a bordered card. Don't Save on dev (it runs on production's data) -
+      _Discard changes_.
 - [ ] **Account mapping - a new contact waits for Save Changes** (2026-11-20): "+ Add '<name>' as a
       new contact", Create - the picker shows it with "<name> is new. It's created when you save
       your changes.", the other contact pickers offer it, and no request goes out. Save Changes

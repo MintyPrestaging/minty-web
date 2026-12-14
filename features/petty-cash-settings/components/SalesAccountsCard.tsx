@@ -32,6 +32,7 @@ import {
   NO_SALES_ACCOUNT,
   SALES_ACCOUNT,
   SALES_PARTS,
+  defaultAdds,
   heldAvailable,
   heldFrom,
   methodChanges,
@@ -199,46 +200,56 @@ export function SalesAccountsCard({
       );
       return order ? order.map((id) => list.find((h) => h.id === id) as HeldMethod) : list;
     });
+  /** `all` with one method added - a saved one taken off here comes back as itself (at the end), a
+   * catalogue pick or a typed name is new - or null when the pick is not on the catalogue. */
+  const addTo = (
+    all: HeldMethods,
+    type: MethodType,
+    body: { sale_info_id: string } | { name: string },
+  ): HeldMethods | null => {
+    const back = savedMethods[type].find((m) =>
+      "sale_info_id" in body
+        ? m.id === body.sale_info_id
+        : m.name.trim().toLowerCase() === body.name.trim().toLowerCase(),
+    );
+    if (back && !all[type].some((h) => !h.fresh && h.id === back.id))
+      return { ...all, [type]: [...all[type], back] };
+    const picked =
+      "sale_info_id" in body ? available[type].find((m) => m.id === body.sale_info_id) : null;
+    if (picked === undefined) return null;
+    // a new id, one past every new id either list holds (a rename finds it by id)
+    const used = [...all.electronic, ...all.delivery]
+      .filter((h) => h.id.startsWith(NEW_METHOD))
+      .map((h) => Number(h.id.slice(NEW_METHOD.length)) || 0);
+    const id = `${NEW_METHOD}${Math.max(0, ...used) + 1}`;
+    const added: HeldMethod = picked
+      ? { id, name: picked.name, value_name: "", own: false, fresh: true, sale_info_id: picked.id }
+      : // typed here: the company's own
+        {
+          id,
+          name: "name" in body ? body.name.trim() : "",
+          value_name: "",
+          own: true,
+          fresh: true,
+        };
+    return { ...all, [type]: [...all[type], added] };
+  };
+  /** A tick. Turning Electronic or Delivery on while its list is empty puts its default methods in
+   * it (the user, 2026-12-14), held like any add. */
+  const toggle = (key: SalesPart) => {
+    const on = !ticks[key];
+    setTicks((t) => ({ ...t, [key]: on }));
+    if (!on || key === "cash" || !holdsMethods || methods[key].length) return;
+    let next = methods;
+    const offered = heldAvailable(available[key], savedMethods[key], methods[key]);
+    for (const body of defaultAdds(key, offered)) next = addTo(next, key, body) ?? next;
+    setMethods(next);
+  };
   const actions: MethodActions = {
     add: async (type, body) => {
-      // a saved method taken off here comes back as itself (at the end)
-      const back = savedMethods[type].find((m) =>
-        "sale_info_id" in body
-          ? m.id === body.sale_info_id
-          : m.name.trim().toLowerCase() === body.name.trim().toLowerCase(),
-      );
-      if (back && !methods[type].some((h) => !h.fresh && h.id === back.id)) {
-        change(type, (list) => [...list, back]);
-        return true;
-      }
-      const picked =
-        "sale_info_id" in body ? available[type].find((m) => m.id === body.sale_info_id) : null;
-      if (picked === undefined) return false;
-      setMethods((all) => {
-        // a new id, one past every new id either list holds (a rename finds it by id)
-        const used = [...all.electronic, ...all.delivery]
-          .filter((h) => h.id.startsWith(NEW_METHOD))
-          .map((h) => Number(h.id.slice(NEW_METHOD.length)) || 0);
-        const id = `${NEW_METHOD}${Math.max(0, ...used) + 1}`;
-        const added: HeldMethod = picked
-          ? {
-              id,
-              name: picked.name,
-              value_name: "",
-              own: false,
-              fresh: true,
-              sale_info_id: picked.id,
-            }
-          : // typed here: the company's own
-            {
-              id,
-              name: "name" in body ? body.name.trim() : "",
-              value_name: "",
-              own: true,
-              fresh: true,
-            };
-        return { ...all, [type]: [...all[type], added] };
-      });
+      const next = addTo(methods, type, body);
+      if (!next) return false;
+      setMethods(next);
       return true;
     },
     rename: async (method, name) => {
@@ -310,7 +321,7 @@ export function SalesAccountsCard({
                 role="checkbox"
                 aria-checked={on}
                 disabled={!canEdit || busy}
-                onClick={() => setTicks((t) => ({ ...t, [key]: !t[key] }))}
+                onClick={() => toggle(key)}
                 className={`flex min-h-11 w-full min-w-0 items-center gap-3.5 rounded-[16px] px-4 py-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action disabled:cursor-default ${canEdit ? "hover:bg-set-pill/60" : ""}`}
               >
                 <span
@@ -323,16 +334,6 @@ export function SalesAccountsCard({
                     className={`text-base font-semibold ${on ? "text-set-ink" : "text-set-mute"}`}
                   >
                     {account.name}
-                  </span>
-                  <span className="text-[13px] [overflow-wrap:anywhere] text-set-mute">
-                    {account.body}
-                  </span>
-                  <span
-                    className={`mt-1 rounded-[6px] px-2 py-0.5 text-xs font-medium ${on ? "bg-state-selected text-text-link" : "bg-transparent px-0 text-set-mute"}`}
-                  >
-                    {on
-                      ? `Shows on your daily report: ${account.part}`
-                      : "Not on your daily report"}
                   </span>
                 </span>
                 <span

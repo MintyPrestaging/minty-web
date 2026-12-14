@@ -463,13 +463,16 @@ test.describe("petty cash settings", () => {
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 });
-      const sent = await open(page, HELD());
+      // Delivery keeps a method once Foodpanda is off: a ticked list may not go empty (2026-12-11)
+      const state = HELD();
+      state.delivery = [m(FOODPANDA, "Foodpanda"), m(KEETA, "Keeta")];
+      state.available = { ...state.available, delivery: [] };
+      const sent = await open(page, state);
       await off(page, "Delivery", "Foodpanda").click();
       await bin(page, "Electronic", "AlipayHK").click();
       // no question of their own: gone from the lists, the page holding them
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      await expect(rows(page, "Delivery")).toHaveCount(0);
-      await expect(card(page, "Delivery").getByText("No delivery methods yet.")).toBeVisible();
+      await expect(rows(page, "Delivery")).toHaveText([/Keeta/]);
       await expect(rows(page, "Electronic")).toHaveText([/Visa/]);
       await expect(counter(page, "2 changes not saved yet")).toBeVisible();
       expect(sent).toEqual([]);
@@ -503,12 +506,12 @@ test.describe("petty cash settings", () => {
           path: "/settings/sales",
           body: {
             accounts: { cash: true, electronic: true, delivery: true },
-            methods: { electronic: [{ id: VISA }], delivery: [] },
+            methods: { electronic: [{ id: VISA }], delivery: [{ id: KEETA }] },
           },
         },
       ]);
       await expect(rows(page, "Electronic")).toHaveText([/Visa/]);
-      await expect(rows(page, "Delivery")).toHaveCount(0);
+      await expect(rows(page, "Delivery")).toHaveText([/Keeta/]);
     });
   }
 
@@ -1247,24 +1250,30 @@ test.describe("petty cash settings", () => {
         "Add at least one payment method, or untick Sales - Electronic Payment.",
       ),
     ).toBeVisible();
-    await expect(
-      card(page, "Delivery").getByText(
-        "Add at least one delivery method, or untick Sales - Delivery.",
-      ),
-    ).toBeVisible();
+    // Delivery ticked here with an empty list: its defaults come in (the user, 2026-12-14) -
+    // Keeta from Minty's catalogue, Foodpanda already Minty's but on no list, so typed
+    await expect(rows(page, "Delivery")).toHaveText([/Keeta/, /Foodpanda/]);
+    await expect(card(page, "Delivery").getByRole("alert")).toHaveCount(0);
     await expect(save).toBeDisabled();
-    // one each and it saves
-    for (const [title, name] of [
-      ["Electronic", "Octopus"],
-      ["Delivery", "Keeta"],
-    ]) {
-      await card(page, title).getByRole("combobox", { name: "Method" }).click();
-      await card(page, title).getByRole("option", { name }).click();
-    }
+    // one Electronic method and it saves
+    await card(page, "Electronic").getByRole("combobox", { name: "Method" }).click();
+    await card(page, "Electronic").getByRole("option", { name: "Octopus" }).click();
     await expect(save).toBeEnabled();
     await save.click();
     await expect(toast(page, "Your sales accounts and methods are saved.")).toBeVisible();
-    expect(sent.filter((s) => s.path === "/settings/sales")).toHaveLength(1);
+    expect(sent.filter((s) => s.path === "/settings/sales")).toEqual([
+      {
+        method: "PUT",
+        path: "/settings/sales",
+        body: {
+          accounts: { cash: true, electronic: true, delivery: true },
+          methods: {
+            electronic: [{ sale_info_id: OCTOPUS }],
+            delivery: [{ sale_info_id: KEETA }, { name: "Foodpanda" }],
+          },
+        },
+      },
+    ]);
   });
 
   // Auto-saved drafts (the owner's decisions doc L1, @minty/shared/drafts): a choice is kept in this
