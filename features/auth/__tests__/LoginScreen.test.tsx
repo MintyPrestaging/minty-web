@@ -476,7 +476,7 @@ describe("LoginScreen", () => {
   it("opens with 'Your session has expired' after accounts-api's door met an ended sign-in", async () => {
     show("expired=1&next=%2Fentity");
     const dialog = screen.getByRole("alertdialog", { name: "Your session has expired" });
-    expect(dialog).toHaveTextContent("Sign in again to carry on.");
+    expect(dialog).toHaveTextContent("You've been signed out. Please sign in again to continue.");
     await userEvent.click(screen.getByRole("button", { name: "OK" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
