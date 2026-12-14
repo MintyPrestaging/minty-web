@@ -136,7 +136,7 @@ function Row({ row, focused, on }: { row: SubscriptionRow; focused: boolean; on:
         suspended ? "bg-surface-sunk" : "bg-surface-card"
       } ${focused ? "ring-2 ring-border-focus" : ""}`}
     >
-      {/* The closed row carries no Activate button (the user, 2026-10-08): activating is asked
+      {/* A cell's Activate only opens the row with its module ticked: activating is asked
           inside the OPEN row, where Confirm Subscription Change sits - see
           SubscriptionSummaryRow. */}
       <p className="min-w-0 text-xl font-bold text-text-primary sm:text-[25px]">

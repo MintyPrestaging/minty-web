@@ -1150,24 +1150,23 @@ export function useSubscriptionsList({
     },
     [changeBusy, openAccounts, router],
   );
-  const subscribe = useCallback(
-    (entity: PortalEntity, code: ModuleCode) =>
-      router.push(moduleRoutes(entity.entity_id).activate(code)),
-    [router],
-  );
-  // Already on the list: open the row in place (the open row is state, seeded from `?entity=`
-  // only on arrival), then carry `?tick=` so the tick effect above seeds it once the row's page
-  // model is in - its seam is `reactivate_ended`, quoted before anything is charged.
-  const reactivateEnded = useCallback(
+  // A cell's Activate. Already on the list: open the row in place (the open row is state, seeded
+  // from `?entity=` only on arrival - pushing the URL alone left the row closed, the user,
+  // 2026-12-14), then carry `?tick=` so the tick effect above seeds it once the row's page model
+  // is in. Its seam follows the card: `subscribe` (an expired trial), `reactivate_ended` (ended,
+  // quoted before anything is charged) or `reactivate` (past due, pay what is owed).
+  const openTicked = useCallback(
     (entity: PortalEntity, code: ModuleCode) =>
       guardLeave(() => {
         setResult(null);
         setLandingDismissed(true);
         setOpenEntityId(entity.entity_id);
-        router.push(moduleRoutes(entity.entity_id).reactivate([code]));
+        router.push(moduleRoutes(entity.entity_id).activate(code));
       }),
     [guardLeave, router],
   );
+  const subscribe = openTicked;
+  const reactivateEnded = openTicked;
   const requestTransfer = useCallback(
     (entity: PortalEntity) =>
       router.push(`${PORTAL.subscriber}?entity=${encodeURIComponent(entity.entity_id)}`),

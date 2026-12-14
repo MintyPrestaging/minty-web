@@ -20,20 +20,14 @@ import { daysUntil, daysLabel } from "@/features/subscription/lib/moduleState";
 
 /**
  * The cell a module gets. `start_trial`, `subscribe` and `reactivate` are buttons; the rest are
- * words. `subscribe` (a trial that expired) and `reactivate` (a paid module that has ended) both
- * draw an Activate button (the user, 2026-12-12): under "Trial Expired" or "Suspended".
+ * words. `subscribe` (a trial that expired) and `reactivate` (a paid module that has ended, or -
+ * the user, 2026-12-14 - one past due) both draw an Activate button (the user, 2026-12-12): under
+ * "Trial Expired" or "Suspended".
  * `reactivate` opens the row ticked for Reactivate Subscription, never the trial's activate path.
  * `inactive` is what a button becomes on a row the viewer may not change (`can_manage` false).
  */
 export type ModuleCellKind =
-  | "start_trial"
-  | "subscribe"
-  | "reactivate"
-  | "trial"
-  | "active"
-  | "cancels"
-  | "suspended"
-  | "inactive";
+  "start_trial" | "subscribe" | "reactivate" | "trial" | "active" | "cancels" | "inactive";
 
 export type ModuleCell = {
   code: ModuleCode;
@@ -72,6 +66,9 @@ function cellFor(m: PortalModule, today: Date): Omit<ModuleCell, "code" | "name"
         tone: "teal",
         daysRemaining: null,
       };
+    // Past due or ended: both reactivate, so both are "Suspended" over Activate (the user,
+    // 2026-12-14). The row opens ticked; the row's own seam decides pay-the-invoice or reactivate_ended.
+    case "past_due":
     case "ended":
       return {
         kind: "reactivate",
@@ -99,8 +96,6 @@ function cellFor(m: PortalModule, today: Date): Omit<ModuleCell, "code" | "name"
         tone: "amber",
         daysRemaining: null,
       };
-    case "past_due":
-      return { kind: "suspended", text: "Suspended", tone: "muted", daysRemaining: null };
   }
 }
 

@@ -51,9 +51,11 @@ describe("moduleCell", () => {
       kind: "cancels",
       text: `Cancels ${orchid.date?.slice(0, 6).trim()}`,
     });
+    // Past due (the user, 2026-12-14): Suspended over an Activate button, as an ended module.
     expect(moduleCell(byName("Willow Court Limited").modules[1], TODAY)).toMatchObject({
-      kind: "suspended",
-      text: "Suspended",
+      kind: "reactivate",
+      eyebrow: "Suspended",
+      text: "Activate",
     });
   });
 });

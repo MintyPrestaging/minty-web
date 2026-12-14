@@ -333,6 +333,15 @@ describe("ManageSubscriptionsScreen", { timeout: 30_000 }, () => {
     expect(rowOf("Lantern Bay Limited").getByText("Active")).toBeInTheDocument();
     expect(rowOf("Orchid Lane Limited").getByText(/^Cancels \d+ \w+$/)).toBeInTheDocument();
     expect(rowOf("Willow Court Limited").getByText("Suspended")).toBeInTheDocument();
+    // Past due (the user, 2026-12-14): an Activate button under "Suspended", in both sections.
+    expect(
+      rowOf("Willow Court Limited").getByRole("button", {
+        name: "Activate · Payment Request · Willow Court Limited",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      rowOf("Halcyon Labs Limited").getAllByRole("button", { name: /^Activate ·/ }),
+    ).toHaveLength(2);
   });
 
   // A paid module that has ended (the user, 2026-12-12): Suspended over an Activate button, and

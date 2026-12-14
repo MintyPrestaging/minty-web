@@ -586,7 +586,10 @@ re-homed and redrawn to Figma section "04 · Manage Subscriptions — the payer 
   that has ended) → "Suspended" over an **Activate** button, which opens the row in place with
   that module ticked (`reactivateEnded`; seam `reactivate_ended`, quoted first) - the user,
   2026-12-12: every Subscribe link is an Activate button; `trialing` → "Trial / N days
-  remaining"; `active` → "Active"; `cancelled` → "Cancels 20 Aug"; `past_due` → "Suspended". A
+  remaining"; `active` → "Active"; `cancelled` → "Cancels 20 Aug"; `past_due` → "Suspended"
+  over the same **Activate** button, opening the row with that module ticked (seam
+  `reactivate`, pay what is owed - the user, 2026-12-14; until then words only), in either
+  section. A
   viewer who may not manage keeps the eyebrow over "Not active". The Start Trial pill and the
   Activate button are one size, Activate's (`PILL` in `ModuleCellView.tsx`; the user, 2026-12-14).
 - **Two sections.** A company with _every_ module past due sits under "Suspended

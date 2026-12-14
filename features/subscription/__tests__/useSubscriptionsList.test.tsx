@@ -263,6 +263,21 @@ describe("useSubscriptionsList", () => {
     );
   });
 
+  it("an expired trial's Activate opens its row in place too, that module ticked (the user, 2026-12-14)", async () => {
+    serve(fetchMock, [subscriptionsPage()], INCOMING_TRANSFERS);
+    const { result } = renderHook(() => useSubscriptionsList({ today: TODAY }), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    const e = ENTITIES[2];
+    expect(result.current.openEntityId).toBeNull();
+
+    act(() => result.current.subscribe(e, "PAYMENT_REQUEST"));
+
+    expect(result.current.openEntityId).toBe(e.entity_id);
+    expect(push).toHaveBeenLastCalledWith(
+      `/subscription/subscriptions?entity=${e.entity_id}&tick=PAYMENT_REQUEST`,
+    );
+  });
+
   it("the seams land where the design points", async () => {
     serve(fetchMock, [subscriptionsPage()], INCOMING_TRANSFERS);
     const { result } = renderHook(() => useSubscriptionsList({ today: TODAY }), { wrapper });
