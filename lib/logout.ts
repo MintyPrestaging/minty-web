@@ -22,3 +22,15 @@ export async function logOut(): Promise<void> {
   clearAuth();
   postNavigate(`${env.ACCOUNTS_API_URL}/logout`);
 }
+
+/**
+ * An email's "Sign in as <them>" (`/login/switch`, 2026-12-14): the same explicit sign-out, but
+ * accounts-api's `/auth/switch-account` then goes back to the email's link (`m` names the parked
+ * choice), which opens the sign-in page for the person it was sent to and carries on to the page.
+ */
+export async function switchAccount(m: string): Promise<void> {
+  const userId = draftUserId();
+  if (userId) await clearDraftsForUser(userId);
+  clearAuth();
+  postNavigate(`${env.ACCOUNTS_API_URL}/auth/switch-account`, { m });
+}

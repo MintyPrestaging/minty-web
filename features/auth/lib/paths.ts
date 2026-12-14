@@ -11,5 +11,6 @@ export const AUTH_SIGNUP_PATH = "/signup";
 export const AUTH_PATHS = {
   login: AUTH_BASE_PATH,
   confirm: `${AUTH_BASE_PATH}/confirm`,
+  switch: `${AUTH_BASE_PATH}/switch`,
   signup: AUTH_SIGNUP_PATH,
 } as const;

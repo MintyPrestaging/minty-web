@@ -4,5 +4,10 @@
  * (eslint.config.mjs, boundaries/entry-point).
  */
 
-export { LoginConfirmPage, LoginPage, SignUpPage } from "@/features/auth/routes/LoginPages";
+export {
+  LoginConfirmPage,
+  LoginPage,
+  LoginSwitchPage,
+  SignUpPage,
+} from "@/features/auth/routes/LoginPages";
 export { AUTH_BASE_PATH, AUTH_SIGNUP_PATH } from "@/features/auth/lib/paths";

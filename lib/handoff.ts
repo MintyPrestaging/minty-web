@@ -90,13 +90,13 @@ export function leaveTo(url: string) {
 }
 
 /**
- * Leave by a top-level form POST (no body) - Minty's `/logout` answers a GET with 405 and takes a
- * POST only from a front end's `Origin`. Never `fetch` (the session cookie and the 302 belong to
+ * Leave by a top-level form POST (no body, or `fields` as hidden inputs - the email switch's
+ * `m`) - Minty's `/logout` answers a GET with 405 and takes a POST only from a front end's `Origin`. Never `fetch` (the session cookie and the 302 belong to
  * the browser's navigation). The meta first: this app's `Referrer-Policy: same-origin` makes the
  * browser send `Origin: null` on a cross-origin POST, and `strict-origin` names only the origin -
  * what `Origin` says anyway, never a path or query. The page is leaving, so it stays.
  */
-export function postNavigate(url: string) {
+export function postNavigate(url: string, fields: Record<string, string> = {}) {
   const meta = document.createElement("meta");
   meta.name = "referrer";
   meta.content = "strict-origin";
@@ -105,6 +105,13 @@ export function postNavigate(url: string) {
   form.method = "POST";
   form.action = url;
   form.hidden = true;
+  for (const [name, value] of Object.entries(fields)) {
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = name;
+    input.value = value;
+    form.appendChild(input);
+  }
   document.body.appendChild(form);
   form.submit();
 }
