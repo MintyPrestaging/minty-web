@@ -1,7 +1,8 @@
 /**
  * One module's cell on a list row (Figma 04-A): the module's badge in a soft circle, then either
- * a button (Start Trial as a teal pill; Activate as a smaller teal pill under "Trial Expired", or
- * under "Suspended" for a paid module that has ended - the user, 2026-12-12) or the state in words
+ * a button (Start Trial as a teal pill; Activate as the same pill under "Trial Expired", or
+ * under "Suspended" for a paid module that has ended - the user, 2026-12-12; one size for both,
+ * Activate's - the user, 2026-12-14) or the state in words
  * ("Trial / 3 days remaining", "Active", "Cancels 20 Aug", "Suspended").
  */
 
@@ -33,6 +34,10 @@ const TONE: Record<ModuleCell["tone"], string> = {
   teal: "text-text-link",
   quiet: "text-quiet",
 };
+
+/** Start Trial and Activate: one pill, one size (the user, 2026-12-14). */
+const PILL =
+  "h-9 rounded-full bg-brand-primary px-4 text-sm font-bold text-action-on-primary hover:opacity-90 lg:h-10 lg:px-5 lg:text-base";
 
 export function ModuleBadge({ code }: { code: ModuleCode }) {
   const b = BADGE[code];
@@ -85,7 +90,7 @@ export function ModuleCellView({
           type="button"
           onClick={() => onStartTrial(cell.code)}
           aria-label={`Start Trial · ${label}`}
-          className="h-11 rounded-full bg-brand-primary px-5 text-base font-bold text-action-on-primary hover:opacity-90 lg:h-[54px] lg:px-6 lg:text-xl"
+          className={PILL}
         >
           Start Trial
         </button>
@@ -98,7 +103,7 @@ export function ModuleCellView({
               cell.kind === "reactivate" ? onReactivate(cell.code) : onSubscribe(cell.code)
             }
             aria-label={`${cell.text} · ${label}`}
-            className="h-9 rounded-full bg-brand-primary px-4 text-sm font-bold text-action-on-primary hover:opacity-90 lg:h-10 lg:px-5 lg:text-base"
+            className={PILL}
           >
             {cell.text}
           </button>

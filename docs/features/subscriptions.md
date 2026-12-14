@@ -587,7 +587,8 @@ re-homed and redrawn to Figma section "04 · Manage Subscriptions — the payer 
   that module ticked (`reactivateEnded`; seam `reactivate_ended`, quoted first) - the user,
   2026-12-12: every Subscribe link is an Activate button; `trialing` → "Trial / N days
   remaining"; `active` → "Active"; `cancelled` → "Cancels 20 Aug"; `past_due` → "Suspended". A
-  viewer who may not manage keeps the eyebrow over "Not active".
+  viewer who may not manage keeps the eyebrow over "Not active". The Start Trial pill and the
+  Activate button are one size, Activate's (`PILL` in `ModuleCellView.tsx`; the user, 2026-12-14).
 - **Two sections.** A company with _every_ module past due sits under "Suspended
   Subscriptions", greyed; anything else — one suspended module beside a trial still on offer, or
   modules that have ended — stays in the main list, as frame 04-A draws it (the user,
@@ -671,7 +672,7 @@ re-homed and redrawn to Figma section "04 · Manage Subscriptions — the payer 
 - **On a phone** (2026-10-05; the design has no phone frames): the four columns
   (`components/listGrid.ts`, shared by the rows, the column heads and the skeleton) need ~820px,
   so they start at `lg`. Below it a row puts the name and chevron/⋮ on its top line and each
-  module cell on a full line of its own (smaller badge and Start Trial pill), and the column
+  module cell on a full line of its own (smaller badge and pill), and the column
   heads become one wrapping line of sort buttons, so sorting still works. Nothing may scroll
   sideways at 375px.
 
