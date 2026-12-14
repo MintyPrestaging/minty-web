@@ -731,7 +731,8 @@ design's rules live (`buildSummaryView(page, entity, wallet, today, pending)`, `
   the API's `Super Minty`, at `summary.bundle_amount`) applies only when BOTH are billable; a
   trial is not billable, so the price is HKD 0 while a trial is all that is alive ("Petty Cash
   (Free Trial)"), and the amount box is greyed when nothing is charged. Nothing changing → one
-  block ("Selected plan", the price, "No pending changes"). Something changing at the period end
+  block ("Selected plan", the price, "No pending changes" — or, when nothing is charged (HKD 0),
+  "No active subscription"; neither bold, the user 2026-12-14). Something changing at the period end
   — a cancellation pending, a trial that will convert — → "Current Subscription" (each module tagged "(Active)", "(Cancellation in progress)" or "(Free Trial)"; the
   singles' sum struck through where the bundle price applies; "No additional charges will apply
   during the trial period." under a trial's HKD 0) and a white "Future Subscription" card (the

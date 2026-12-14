@@ -426,7 +426,10 @@ function SummaryPanel({
           </div>
           <PriceBox price={view.panel.price} struck={null} greyed={view.panel.greyed} />
           {view.panel.note && <p className="text-[15px] text-text-muted">{view.panel.note}</p>}
-          <p className="text-center text-xl font-bold text-quiet">No pending changes</p>
+          {/* Nothing charged reads "No active subscription", and neither line is bold (the user, 2026-12-14). */}
+          <p className="text-center text-xl text-quiet">
+            {view.panel.greyed ? "No active subscription" : "No pending changes"}
+          </p>
         </>
       ) : (
         <>

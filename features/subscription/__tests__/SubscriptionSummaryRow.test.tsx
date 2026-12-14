@@ -220,6 +220,9 @@ describe("SubscriptionSummaryRow", () => {
       /^Petty Cash\s*\(Free Trial\)$/,
     );
     expect(within(p).getByText("HKD 0")).toBeInTheDocument();
+    // Nothing charged: "No active subscription", not bold (the user, 2026-12-14).
+    expect(within(p).getByText("No active subscription")).not.toHaveClass("font-bold");
+    expect(within(p).queryByText("No pending changes")).not.toBeInTheDocument();
     expect(screen.getByRole("article", { name: "Petty Cash" })).toHaveAttribute(
       "data-ticked",
       "false",
