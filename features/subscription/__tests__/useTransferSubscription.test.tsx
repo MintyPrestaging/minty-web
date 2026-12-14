@@ -93,7 +93,8 @@ describe("useTransferSubscription", () => {
       "Jiwon Kim",
       "Daniel Park",
     ]);
-    expect(result.current.selected).toBeNull();
+    // The current payer starts selected (the user, 2026-12-14) - and that is no request.
+    expect(result.current.selected).toBe("u-harry");
     expect(result.current.canRequest).toBe(false);
     expect(result.current.note).toMatch(/paid up until/);
 

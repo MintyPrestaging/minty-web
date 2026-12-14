@@ -2,7 +2,8 @@
 
 /**
  * The payer's side of a handover, drawn (Figma 07-A/B/C): the picker card - "SELECT NEW
- * SUBSCRIBER FOR THIS ENTITY", a row per member with the current payer tagged and a member below
+ * SUBSCRIBER FOR THIS ENTITY", a row per member with the current payer tagged (a lone row has no
+ * radio: nothing to choose - the user, 2026-12-14) and a member below
  * admin marked "becomes admin on accepting", "Invite someone new" (sends the request with an
  * invitation - the owner, 2026-12-12), Cancel / Request transfer - beside Minty handing the papers to Lemon;
  * the pending state - the amber notice ("A request is already sent." - to whom, when), Resend
@@ -57,14 +58,42 @@ export function ResponsibilityNote({ note, entityName }: { note: string; entityN
 function CandidateRow({
   person,
   selected,
+  pickable,
   onSelect,
 }: {
   person: SubscriberCandidate;
   selected: boolean;
+  /** False when this is the only row: nothing to choose, so no radio (the user, 2026-12-14). */
+  pickable: boolean;
   onSelect: () => void;
 }) {
   const current = person.is_current;
   const role = roleNote(person);
+  const details = (
+    <>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] font-semibold text-text-primary">
+          {person.name || person.email}
+        </span>
+        <span className="block truncate text-[13px] text-text-secondary">
+          {person.email || "No email on file"}
+        </span>
+        {role && <span className="block text-[13px] text-text-muted">{role}</span>}
+      </span>
+      {current && (
+        <span className="shrink-0 rounded-md bg-status-neutral-bg px-2.5 py-1 text-xs font-semibold text-status-neutral-ink">
+          Current
+        </span>
+      )}
+    </>
+  );
+  if (!pickable) {
+    return (
+      <div className="flex items-center gap-3 rounded-lg border border-border-default bg-surface-card px-4 py-3">
+        {details}
+      </div>
+    );
+  }
   return (
     <label
       className={`flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 ${
@@ -84,20 +113,7 @@ function CandidateRow({
         // native control tinted with accent-color is darkened by Chrome (the user, 2026-12-03).
         className="size-5 flex-none cursor-pointer appearance-none rounded-full border-2 border-border-default bg-surface-card transition-[border-color,border-width] duration-150 checked:border-[6px] checked:border-border-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus disabled:cursor-default disabled:opacity-60"
       />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-semibold text-text-primary">
-          {person.name || person.email}
-        </span>
-        <span className="block truncate text-[13px] text-text-secondary">
-          {person.email || "No email on file"}
-        </span>
-        {role && <span className="block text-[13px] text-text-muted">{role}</span>}
-      </span>
-      {current && (
-        <span className="shrink-0 rounded-md bg-status-neutral-bg px-2.5 py-1 text-xs font-semibold text-status-neutral-ink">
-          Current
-        </span>
-      )}
+      {details}
     </label>
   );
 }
@@ -174,6 +190,7 @@ export function SubscriberPicker({
               key={person.id}
               person={person}
               selected={selected === person.id}
+              pickable={candidates.length > 1}
               onSelect={() => on.onSelect(person.id)}
             />
           ))

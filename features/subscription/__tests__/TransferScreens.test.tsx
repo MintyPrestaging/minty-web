@@ -89,16 +89,35 @@ describe("TransferSubscriptionScreen", () => {
     expect(within(picker).getByText(/SELECT NEW SUBSCRIBER FOR THIS ENTITY/)).toBeInTheDocument();
     const harry = within(picker).getByRole("radio", { name: /Harry Kim/ });
     expect(harry).toBeDisabled();
+    expect(harry).toBeChecked();
     expect(within(picker).getByText("Current")).toBeInTheDocument();
     const request = within(picker).getByRole("button", { name: "Request transfer" });
     expect(request).toBeDisabled();
     await userEvent.click(within(picker).getByRole("radio", { name: /Jiwon Kim/ }));
     expect(request).toBeEnabled();
+    expect(harry).not.toBeChecked();
     expect(screen.getByText(/You are still responsible for/)).toHaveTextContent(
       /paid up until \d{1,2} \w+ \d{4}\./,
     );
     await userEvent.click(within(picker).getByRole("button", { name: "Cancel" }));
     expect(push).toHaveBeenCalledWith("/subscription/subscriptions?entity=e-company-b");
+  });
+
+  // The user, 2026-12-14: the current payer alone is nothing to pick - no radio on a lone row
+  // (several rows keep theirs, the current payer's disabled, as above).
+  it("07-A: the current payer alone - no radio, Request transfer stays off", async () => {
+    serve({
+      "GET /api/me/subscriptions/subscriber-options": {
+        ...SUBSCRIBER_OPTIONS,
+        candidates: SUBSCRIBER_OPTIONS.candidates.filter((c) => c.is_current),
+      },
+    });
+    renderTransfer("e-company-b");
+    const picker = await screen.findByRole("region", { name: "Select new subscriber" });
+    expect(within(picker).getByText("Harry Kim")).toBeInTheDocument();
+    expect(within(picker).getByText("Current")).toBeInTheDocument();
+    expect(within(picker).queryAllByRole("radio")).toHaveLength(0);
+    expect(within(picker).getByRole("button", { name: "Request transfer" })).toBeDisabled();
   });
 
   // The owner, 2026-12-12: the invite box SENDS THE REQUEST (one email; accepting brings them in

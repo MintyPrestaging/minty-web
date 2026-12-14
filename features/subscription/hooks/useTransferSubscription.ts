@@ -143,9 +143,9 @@ export function useTransferSubscription({
         const loaded = await load(entityId, fixture, controller.signal);
         if (controller.signal.aborted) return;
         setOptions(loaded);
-        // Nothing pre-selected: the current payer is a row like any other, and starting with
-        // them ticked would make "no change" look like a choice made.
-        setSelected(null);
+        // The current payer starts selected (the user, 2026-12-14): their radio is filled until
+        // someone else is picked. It is no request - `canRequest` refuses the current payer.
+        setSelected(loaded.candidates.find((c) => c.is_current)?.id ?? null);
         setError(null);
         setStatus("ready");
       } catch (err) {

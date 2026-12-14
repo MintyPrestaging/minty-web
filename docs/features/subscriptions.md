@@ -1150,7 +1150,9 @@ payer's money does not cover, and the subscription moves.
   (`/api/me/subscriptions/subscriber-options?entity=`). A member below admin carries "<Role> ·
   becomes admin on accepting" (`roleNote`, from the API's `role`/`is_admin`): accepting makes
   them admin. The
-  current payer disabled and tagged _Current_ (the pick's own charge used to print under it —
+  current payer disabled, tagged _Current_ and selected when the screen opens (the user,
+  2026-12-14; picking someone else moves the selection, and the current payer is never a request) — and when the current payer is the only row there is
+  nothing to choose, so no radio at all (the user, 2026-12-14; several rows keep every radio) (the pick's own charge used to print under it —
   "They’ll be charged HKD 88 for <from> to <to> …" — removed 2026-09-24 by decision, along
   with `candidateCharge`; the recipient is still told what accepting costs them, on 07-D, the
   screen where that money is actually owed), the API's `blockers` in amber (they disable _Request transfer_), "Invite someone
