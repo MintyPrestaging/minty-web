@@ -84,9 +84,16 @@ export type ReviewedRequest = {
   targets: MoveTarget[];
   /** The accounts as read, for the one-card "Payment method" sheet; null until read. */
   accounts: BillingAccounts | null;
-  /** The account the company will be billed to, and the card it charges. */
+  /** The account the company will be billed to (the one sent on accept). */
   accountId: string | null;
   account: BillingAccount | null;
+  /**
+   * The account 07-D SHOWS: `account`, else one of the person's whose collection failed but
+   * whose card is still there (the user, 2026-12-14) - shown, never sent; the API's blocker
+   * says why Confirm waits.
+   */
+  shown: BillingAccount | null;
+  /** The shown account's card. */
   card: SavedPaymentMethod | null;
   /** 07-D: the modules this handover is offering, and which of them are being taken on. */
   offered: string[];
@@ -125,6 +132,9 @@ export type UseSubscriptionRequestsResult = {
   decline: () => Promise<void>;
   reload: () => void;
   backToList: () => void;
+  /** The header's "‹ Back": 07-E → 07-D; 07-D → the list when several wait, else → Manage
+   * Subscriptions. */
+  back: () => void;
 };
 
 function sentence(err: unknown, fallback: string): string {
@@ -276,6 +286,8 @@ export function useSubscriptionRequests({
     // that has since gone into dunning, or lost its card) is no choice at all.
     const account =
       targets.find((t) => t.account.id === accountId && t.block === null)?.account ?? null;
+    const shown =
+      account ?? targets.find((t) => t.block === "in_dunning" && t.account.card)?.account ?? null;
     // THE PANEL FOLLOWS THE TICKS. A module unticked here is one the recipient is not
     // taking on, so the plan and the price have to be the ones they will actually be
     // billed - fed in as a pending change, which is the same machinery the open row uses
@@ -301,7 +313,8 @@ export function useSubscriptionRequests({
       accounts: c?.accounts ?? null,
       accountId: account?.id ?? null,
       account,
-      card: account?.card ?? null,
+      shown,
+      card: shown?.card ?? null,
       offered: offered.map((m) => m.code),
       taking,
     };
@@ -439,6 +452,12 @@ export function useSubscriptionRequests({
   }, [row, busy, reload]);
 
   const backToList = useCallback(() => router.push(PORTAL.subscriptions), [router]);
+  const back = useCallback(() => {
+    setActionError(null);
+    if (row && step !== "review") setStep("review");
+    else if (row && requests.length > 1) setReviewId(null);
+    else backToList();
+  }, [row, step, requests.length, backToList]);
 
   return {
     status,
@@ -464,5 +483,6 @@ export function useSubscriptionRequests({
     decline,
     reload,
     backToList,
+    back,
   };
 }

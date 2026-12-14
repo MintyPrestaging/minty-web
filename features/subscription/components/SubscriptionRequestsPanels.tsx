@@ -150,14 +150,15 @@ export function IncomingRequestReview({
   onAccept: () => void;
   onDecline: () => void;
 }) {
-  const { row, view, viewStatus, card, account, offered, taking } = reviewed;
+  const { row, view, viewStatus, card, account, shown, offered, taking } = reviewed;
   const blocked = row.blockers.length > 0;
   // Nobody has confirmed the company's billing (owner, 2026-11-13): accepting only makes this
   // person its subscriber, so there is no account to choose and no module to drop.
   const unconfirmed = row.billing_confirmed === false;
   // Only once the accounts have been READ: until then there is none chosen because nothing has
   // answered yet, and saying "add one" to someone who has three is worse than saying nothing.
-  const needsAccount = !unconfirmed && viewStatus === "ready" && account === null;
+  // A card whose collection failed is still shown (`shown`), so it asks for no new one.
+  const needsAccount = !unconfirmed && viewStatus === "ready" && shown === null;
   const panel: SummaryView["panel"] | null = view?.panel ?? null;
   // The plan the recipient ends up on: the future half when something has been unticked,
   // otherwise the company as it stands. Normalised to one shape so the price box and the
@@ -297,12 +298,12 @@ export function IncomingRequestReview({
               <>
                 <div className="col-start-2 row-start-3 flex flex-col items-end justify-self-end">
                   {/* One card per subscriber: the card, not the account's name. */}
-                  {account && MULTI_BILLING_ACCOUNTS && (
+                  {shown && MULTI_BILLING_ACCOUNTS && (
                     <p className="text-[15px] text-text-secondary" data-billing-account>
-                      {account.name}
+                      {shown.name}
                     </p>
                   )}
-                  <CardNumber account={account} card={card} />
+                  <CardNumber account={shown} card={card} />
                 </div>
 
                 {/* One account per payer: theirs is the one, so there is nothing to change -
@@ -372,7 +373,7 @@ export function IncomingRequestReview({
           <button
             type="button"
             onClick={onAccept}
-            disabled={busy || blocked || needsAccount || undated !== null}
+            disabled={busy || blocked || (!unconfirmed && account === null) || undated !== null}
             aria-busy={busy || undefined}
             className="h-[56px] rounded-2xl bg-action-primary text-lg font-semibold text-action-on-primary hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >

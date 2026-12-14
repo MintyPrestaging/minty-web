@@ -1180,6 +1180,9 @@ payer's money does not cover, and the subscription moves.
   waiting" / "When someone asks you to take over billing for their entity, it'll appear here
   for you to accept or decline.", _Back to Manage Subscriptions_ → the list. Several requests waiting are
   a list to pick from (`?transfer=` picks one); a single one is reviewed at once.
+  The header's "‹ Back" (the user, 2026-12-14; `useSubscriptionRequests().back`) steps out one
+  level: 07-E (or the one-card sheet) → 07-D; 07-D → the list when several wait, else →
+  Manage Subscriptions.
 - **07-D "Transfer Subscription - Choose Modules"**, the request under review
   (`/api/me/subscriptions/transfers`): who asks and for which company, the company's two module
   cards drawn as the module page draws them (the page model read THROUGH THE REQUEST,
@@ -1364,7 +1367,10 @@ past-due account's unpaid invoice to the new card at once - `confirm`'s `retry`)
   the account's label ("Success");
 - the open row's payment method has _Change card_ (ClickUp z941ac58vx) - the card screen;
 - 07-D's column is "Payment method" (the card, no account name), its link _Add card_ only when
-  there is none, and the note "charged to your card".
+  there is none, and the note "charged to your card". A recipient whose own collection failed
+  still sees their card there (the user, 2026-12-14; `ReviewedRequest.shown` - shown, never
+  sent): no _Add card_ and no "Add a card…" note, since a new card does not settle the payment;
+  Confirm waits on the API's blocker ("You have a payment still being collected…").
 
 **NO "BILLING ACCOUNT" ANYWHERE (the user, 2026-12-14, same switch).** The payer never meets the
 idea of an account:

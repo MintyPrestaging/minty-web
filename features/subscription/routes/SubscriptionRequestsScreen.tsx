@@ -43,7 +43,7 @@ export function SubscriptionRequestsScreen(args: UseSubscriptionRequestsArgs) {
 
   return (
     <div className="flex flex-col gap-8 pb-16">
-      <PortalHero title={title} />
+      <PortalHero title={title} onBack={r.back} />
 
       {r.status === "error" && (
         <div

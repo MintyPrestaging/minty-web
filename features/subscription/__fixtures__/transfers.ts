@@ -208,6 +208,17 @@ export const RECIPIENT_NO_ACCOUNTS: BillingAccounts = {
   default_id: null,
 };
 
+/**
+ * A recipient whose one account has a failed collection: the card is still theirs and 07-D shows
+ * it (the user, 2026-12-14) - the API's blocker says why Confirm waits.
+ */
+export const RECIPIENT_DUNNING: BillingAccounts = {
+  ...RECIPIENT_ACCOUNTS,
+  accounts: [recipientAccount("acc-harbour", "Harbour Trading Limited", RECIPIENT_VISA, true)],
+  total: 1,
+  methods: [RECIPIENT_VISA],
+};
+
 export type TransferFixture = "A" | "C" | "BLOCKED";
 export const TRANSFER_FIXTURES: Record<TransferFixture, SubscriberOptions> = {
   A: SUBSCRIBER_OPTIONS,

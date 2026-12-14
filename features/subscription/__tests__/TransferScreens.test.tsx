@@ -218,6 +218,41 @@ describe("SubscriptionRequestsScreen", () => {
     expect(push).toHaveBeenCalledWith("/subscription/subscriptions");
   });
 
+  // The header's "‹ Back" (the user, 2026-12-14): 07-E → 07-D, 07-D → the list when several
+  // wait, else → Manage Subscriptions.
+  it("07-D / 07-E: Back steps out one level at a time", async () => {
+    serve({
+      "GET /api/me/subscriptions/transfers": { transfers: [INCOMING_REQUEST] },
+      "GET /api/me/billing/accounts": RECIPIENT_ACCOUNTS,
+    });
+    render(<SubscriptionRequestsScreen today={TODAY} />);
+    const review = await screen.findByRole("region", { name: "Transfer request" });
+    const panel = within(review).getByRole("region", { name: "Subscription Summary" });
+    await userEvent.click(await within(panel).findByRole("button", { name: "Change" }));
+    expect(screen.getByRole("region", { name: "Billing Accounts" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Back to the previous page" }));
+    expect(await screen.findByRole("region", { name: "Transfer request" })).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Back to the previous page" }));
+    expect(push).toHaveBeenCalledWith("/subscription/subscriptions");
+  });
+
+  it("07-D with several waiting: Back returns to the list", async () => {
+    serve({
+      "GET /api/me/subscriptions/transfers": {
+        transfers: [INCOMING_REQUEST, { ...INCOMING_REQUEST, id: "t-2", entity_name: "Other" }],
+      },
+      "GET /api/me/billing/accounts": RECIPIENT_ACCOUNTS,
+    });
+    render(<SubscriptionRequestsScreen today={TODAY} />);
+    const list = await screen.findByRole("list", { name: "Requests waiting" });
+    await userEvent.click(within(list).getAllByRole("button", { name: "Review and accept" })[0]);
+    await screen.findByRole("region", { name: "Transfer request" });
+    await userEvent.click(screen.getByRole("button", { name: "Back to the previous page" }));
+    expect(await screen.findByRole("list", { name: "Requests waiting" })).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("07-D / 07-E: a request under review, the modules chosen, the billing account changed, then accepted", async () => {
     const posts: { path: string; body: unknown }[] = [];
     fetchMock.mockImplementation(async (input, init) => {
