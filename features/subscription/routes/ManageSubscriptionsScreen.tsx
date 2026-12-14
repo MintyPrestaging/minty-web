@@ -163,8 +163,8 @@ export function ManageSubscriptionsScreen(args: UseSubscriptionsListArgs) {
       )}
 
       {/* Paid: the change's section-06 modal celebrates it (the owner, 2026-11-11 - the billing
-          account first, then "You have unlocked …"). Nothing to go back to: its Confirm, Escape
-          and the backdrop all land the row on its result. */}
+          account first, then "You have unlocked …"). Nothing to go back to: its Confirm and Escape
+          both land the row on its result. */}
       {m.celebration && (
         <ChangeDialog
           modal={m.celebration.modal}

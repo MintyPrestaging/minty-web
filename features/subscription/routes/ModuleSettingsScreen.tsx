@@ -193,7 +193,7 @@ export function ModuleSettingsScreen(args: ModuleSettingsScreenProps) {
 
       {/* Then, once activated, the SAME section-06 modal Manage Subscriptions celebrates a change
           in - the person confirmed the same modules and reads the same words. Nothing to go back
-          to: its Confirm, Escape and the backdrop all show the result. */}
+          to: its Confirm and Escape both show the result. */}
       {m.celebration && (
         <ChangeDialog
           modal={m.celebration}

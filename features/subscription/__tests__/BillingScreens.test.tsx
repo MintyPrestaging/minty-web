@@ -989,7 +989,7 @@ describe("08-A, the portal's landing", () => {
   });
 
   it("closing without pressing Done does NOT record it as seen", async () => {
-    // The marker is once-ever, so a stray backdrop click or an Escape must not consume the
+    // The marker is once-ever, so an Escape must not consume the
     // only in-app telling of a declined handover. It closes for this visit and comes back.
     const user = userEvent.setup();
     const posts: string[] = [];

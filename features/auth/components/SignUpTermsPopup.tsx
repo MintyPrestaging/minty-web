@@ -88,7 +88,6 @@ export function SignUpTermsPopup({
       labelledBy={titleId}
       busy={busy}
       onDismiss={onBack}
-      dismissLabel={POPUP_COPY.back}
       className="max-h-[calc(100dvh-2rem)] max-w-[480px] overflow-y-auto rounded-2xl bg-surface-raised p-6 shadow-[0px_20px_25px_-5px_rgba(0,0,0,0.25)]"
     >
       <div className="flex flex-col gap-4">

@@ -70,10 +70,10 @@ export function TransferOutcomeDialog({
   /** DONE, and only Done: the acknowledgement that records this outcome as seen. */
   onDone: () => void;
   /**
-   * The backdrop and Escape. They close the dialog and nothing more, so the outcome comes
+   * Escape. It closes the dialog and nothing more, so the outcome comes
    * back next visit.
    *
-   * ONLY THE BUTTON COUNTS, because the marker is once-ever: a stray click on the backdrop
+   * ONLY THE BUTTON COUNTS, because the marker is once-ever: a stray Escape
    * would otherwise consume the only in-app telling that a handover was declined, on every
    * device, leaving the email sent at the time as the sole record. `ConfirmDialog` keeps
    * `onDismiss` for exactly this - the same reason A-11 uses it so Escape cannot mean

@@ -18,7 +18,7 @@
  *
  * Kept from onboarding: the 6px blur behind the scrim (since 2026-11-18 the Part 13 overlay-scrim),
  * the shell, the drawn radio, the rows' shadow and ring, the teal link, the button pair, and the
- * ways out (the X, Escape and the backdrop close; on 01-J closing IS Done - the account exists).
+ * ways out (the X and Escape close; on 01-J closing IS Done - the account exists).
  * Two changes, both toward safety: nothing closes the sheet while a save is in flight (onboarding
  * lets the X do it, and the result is lost), and a card form that fails to open offers Try again
  * in place (`CardCapturePanel`) instead of falling back to the list.
@@ -89,11 +89,11 @@ export type SheetFrameProps = {
   title?: string;
   /** The line under the title: the form's Stripe note, the move's question. */
   sub?: string;
-  /** A save or a move in flight: NOTHING closes the sheet - not the X, Escape or the backdrop. */
+  /** A save or a move in flight: NOTHING closes the sheet - not the X or Escape (the backdrop never does). */
   busy: boolean;
   /** The X. Absent on 01-J, whose one way out is Done. */
   onClose?: () => void;
-  /** Escape and a click on the backdrop. */
+  /** Escape (a click on the backdrop does nothing). */
   onDismiss: () => void;
 };
 
@@ -124,13 +124,10 @@ export function SheetFrame({
   }, []);
 
   return (
-    // The scrim is the overlay itself, not a button laid over it: it scrolls when a tall form
-    // does, and a click that lands on it (not on the sheet) is the backdrop.
+    // The scrim is the overlay itself: it scrolls when a tall form does. A click on it never
+    // closes the sheet (the user, 2026-12-14) - Escape and the sheet's own buttons do.
     <div
       role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !busy) onDismiss();
-      }}
       className="fixed inset-0 z-[150] flex items-center justify-center overflow-y-auto overscroll-contain bg-overlay-scrim p-5 backdrop-blur-[6px] transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none"
     >
       <div
@@ -540,7 +537,7 @@ export type NewAccountSheet = {
   opened: (OpenedAccount & { card: SavedPaymentMethod }) | null;
   /** The form's outcome. */
   saved: (opened: OpenedAccount) => void;
-  /** Done (or Escape, or the backdrop) on 01-J: the page under the sheet takes it from here. */
+  /** Done (or Escape) on 01-J: the page under the sheet takes it from here. */
   finish: () => void;
 };
 

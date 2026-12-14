@@ -317,7 +317,6 @@ export function AiGrantDialog({
         labelledBy="ai-company-title"
         busy={busy || ending !== null}
         onDismiss={onClose}
-        dismissLabel="Close"
         className="flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-y-auto rounded-[16px] bg-surface-raised p-4 shadow-xl sm:p-6 min-[640px]:max-w-[640px]"
       >
         <div className="flex items-start justify-between gap-3">

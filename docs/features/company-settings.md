@@ -130,7 +130,7 @@ Read-only with the reason said above the card.
 An unsaved name, country or currency (and only where the viewer may change them) arms the leave
 guard, `@minty/shared/leaveGuard`: every way out asks "Leave without saving?" first
 (`components/ui/LeaveDialog.tsx`, Figma A-11) - _Discard changes_ puts the saved values back and
-goes on, _Go Back_, Escape and the backdrop stay.
+goes on, _Go Back_ and Escape stay.
 
 What it holds: the side rail, the header's Back and the sidebar's
 links - all anchors, caught on `window` in the capture phase, so before their own handlers run -
@@ -300,7 +300,7 @@ on is a real disconnect of another company and that is asked for:
 - **No permission there, or not development** → no _Move it here_ (Flask sends `can_move`
   true only when `APP_ENV=development`, and refuses the release elsewhere; owner, 2026-11-03),
   only "disconnect it from <company> first, then connect again" and _Close_.
-- _**Go back**_, Escape and the backdrop change nothing, on either company.
+- _**Go back**_ and Escape change nothing, on either company.
 
 A refused release stays **in** the dialog (`role="alert"`) and it stays open to retry — the
 success case leaves the page, so a toast would not outlive it.

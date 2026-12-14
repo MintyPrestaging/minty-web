@@ -406,7 +406,7 @@ docs/features/company-settings.md). What is on it:
 
 - **Starting a trial asks first** (2026-09-23). _Start Free Trial_ opens the same dialog the
   list asks with — `StartTrialDialog`, Figma 04-G — and only _Confirm_ posts `start-trial`;
-  _Go back_, Escape and the backdrop post nothing. A refusal is a toast and the dialog stays
+  _Go back_ and Escape post nothing. A refusal is a toast and the dialog stays
   open so it can be tried again. All three places a trial can be started (this page, the list's
   row, the open row's card) now ask the same way; nothing starts a trial on one press.
 - **Confirming lands HERE, in the cards' place** (the user, 2026-10-08) - the same way an
@@ -964,10 +964,10 @@ The dialog family (`components/ui/ModalFrame`, `components/ui/ConfirmDialog`, `L
   will be removed.") / **Reactivating <Module>** (B-03, a suspension: "… will be reactivated." /
   "Your subscription billing will resume."), _Confirm_ in teal, Minty celebrating.
 - **The shell**: the title with the module's name in its colour, "Entity" and the company,
-  the sentences, _Go back_ and the confirming button in its tone; Escape and the backdrop go
-  back; while the change is being applied nothing closes it. _Go back_ keeps the ticks pending.
+  the sentences, _Go back_ and the confirming button in its tone; Escape goes
+  back (a backdrop click does nothing); while the change is being applied nothing closes it. _Go back_ keeps the ticks pending.
   Once a change that bills is PAID it shows with one button (`hideBack`, 2026-11-11): its
-  Confirm, Escape and the backdrop all land the row on its result.
+  Confirm and Escape both land the row on its result.
   The company block lives **inside the title's column** (2026-09-23): same left edge, same
   width, tucked into the last line's leading so it reads right below the title, one grey
   (`#737a87`) for both its lines as the design's single text node draws them, and a long name
@@ -1097,15 +1097,15 @@ The dialog family (`components/ui/ModalFrame`, `components/ui/ConfirmDialog`, `L
   issue, feel free to try again. You can also use a different payment method to avoid
   interruption to your service.", then _Try again now_ (the same change applied again, from the
   page model it was read against; the dialog stays up, busy, until the retry answers, as the
-  billing page's does) or _Done_ (the ticks stay pending on the row; Escape and the
-  backdrop are Done). **A-11 "Leave without saving?"** (the component moved to
+  billing page's does) or _Done_ (the ticks stay pending on the row; Escape is
+  Done). **A-11 "Leave without saving?"** (the component moved to
   `components/ui/LeaveDialog.tsx` on 2026-10-09, when the Entity & Integration tab needed it too -
   a feature may not reach another feature) when the open row has ticks pending and
   the person closes it, opens another company, goes back, takes another company's ⋮, or presses
   _Start Free Trial_ on any row (2026-11-20: the trial reloads the list, which used to drop the
   ticks without a word; _Discard changes_ then opens the trial's own `StartTrialDialog`) —
   "You have unsaved changes." / "Your changes will be lost if you leave this page.", _Discard
-  changes_ (drops the ticks and goes) or _Go Back_ (stays; Escape and the backdrop stay); a
+  changes_ (drops the ticks and goes) or _Go Back_ (stays; Escape stays); a
   reload or a closed tab leaves WITHOUT asking and drops the ticks - Minty shows no native browser
   dialog, so no "Leave site?" (owner, 2026-11-16). The same dialog now asks
   on **08-C** (billing details) and **08-D** (edit card) when they are left with changes not
@@ -1344,7 +1344,7 @@ payer's money does not cover, and the subscription moves.
     over a per-browser flag, and the right one here, since this app stores nothing in
     `localStorage` and its other "show once" mechanisms only work for an action taken in the
     same tab a moment earlier. Several outcomes queue oldest-first, one dialog at a time.
-    **Only _Done_ records it.** The backdrop and Escape close the dialog for that visit and it
+    **Only _Done_ records it.** Escape closes the dialog for that visit and it
     returns next time (`onClose` vs `onDone`, through `ConfirmDialog`'s `onDismiss` hook — the
     same one A-11 uses so Escape cannot mean "discard"): the marker is once-ever, so a stray
     click must not be able to consume the only in-app telling of a declined handover. Either way
@@ -1605,7 +1605,7 @@ schema change), which 08-C writes.
   closes the sheet mid-save; a SetupIntent that will not open offers Try again in place. The
   confirm carries them and OPENS the account on the new card (`make_default: false` - the
   payer-wide Stripe default does not move); a retry whose answer was lost re-answers the account
-  it opened rather than opening a second. Done (or Escape, or the backdrop - on 01-J the account
+  it opened rather than opening a second. Done (or Escape - on 01-J the account
   exists) lands 08-A on the new account; from the move's step 2 the company moves onto it first;
   from 08-B's empty state the page becomes the new account's.
 - **08-C, "Update Billing Information"** at `/subscription/billing/details?account=` - exactly
@@ -1668,7 +1668,7 @@ schema change), which 08-C writes.
   every start (gitignored; a missing or failed copy is a loud `console.error`, not a stopped
   server) - the worker only: the API's fpdf2 embeds every font (Identity-H), so no cMaps or
   standard fonts. A refusal is the API's sentence inside the dialog, and a PDF pdf.js cannot draw
-  an alert there too (the error itself on the console). Escape, the backdrop and the X close it,
+  an alert there too (the error itself on the console). Escape and the X close it,
   even while it loads, and the keyboard goes back to the Inv#; an answer that arrives after it
   closed, or after another row's opened, is dropped. Not a download, so the one-at-a-time rule
   does not hold it back.

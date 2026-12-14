@@ -663,7 +663,7 @@ describe("ending a grant (owner, 2026-11-20)", () => {
     expect(
       screen.getByText("What is left of it can't be used anymore. This can't be undone."),
     ).toBeInTheDocument();
-    // the visible button (the backdrop carries the same name for a screen reader)
+    // the visible button (the only one: the backdrop has no name)
     await userEvent.click(screen.getByText("Go back", { selector: "button" }));
     expect(screen.queryByText("End this grant?")).toBeNull();
     expect(asked.ends).toEqual([]);

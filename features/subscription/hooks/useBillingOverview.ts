@@ -107,7 +107,7 @@ export type UseBillingOverviewResult = {
   outcome: TransferOutcomeRow | null;
   /** Done: records it as seen, so it never returns. */
   dismissOutcome: () => void;
-  /** The backdrop and Escape: closes it for this visit only. */
+  /** Escape: closes it for this visit only. */
   closeOutcome: () => void;
   reload: () => void;
 };

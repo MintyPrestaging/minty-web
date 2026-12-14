@@ -3,7 +3,7 @@
 /**
  * "Leave without saving?" (Figma A-11, on the `ConfirmDialog` shell): a page with changes not
  * saved yet, and the person goes somewhere. "Discard changes" puts the saved state back and goes
- * on; "Go Back", Escape and the backdrop only close the dialog - so the safe answer sits in the
+ * on; "Go Back" and Escape only close the dialog - so the safe answer sits in the
  * CONFIRM slot and the destructive one in the back slot, deliberately.
  *
  * `lib/leaveGuard.ts` is what asks: which pages arm it, and what each exit does, is its header.

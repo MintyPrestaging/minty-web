@@ -185,7 +185,7 @@ and the gate fails closed rather than show a document that would be misrecorded.
   check that errors - accounts-api down, a 500, an answer it cannot read, a version or fingerprint
   mismatch - logs `Terms check failed: the page is NOT drawn` to the console and shows minty-web's
   question modal: "We can't check your terms just now" with _Try again_ (asks again) and _Sign
-  out_ (`lib/logout.ts`); Escape and the backdrop do nothing.
+  out_ (`lib/logout.ts`); Escape and a click on the backdrop do nothing.
 - **The page behind is not drawn** while the Terms are owed or unchecked: every API refuses a
   person who owes them (403 `terms_acceptance_required`), so the page could only show refusals.
 - **A call refused for the Terms asks again** (`lib/apiClient.ts` -> `lib/termsRefused.ts`): a new

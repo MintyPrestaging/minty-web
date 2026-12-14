@@ -179,14 +179,8 @@ export function SettingsDialog({
 
   return createPortal(
     <div className="fixed inset-0 z-[210] flex items-center justify-center p-4">
-      <button
-        type="button"
-        aria-label="Close"
-        tabIndex={-1}
-        disabled={busy}
-        onClick={onClose}
-        className="absolute inset-0 cursor-default bg-overlay-scrim"
-      />
+      {/* A click on the backdrop never closes it (the user, 2026-12-14); Escape and its buttons do. */}
+      <div aria-hidden="true" className="absolute inset-0 bg-overlay-scrim" />
       <div
         ref={card}
         role="dialog"

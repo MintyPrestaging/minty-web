@@ -51,7 +51,7 @@ export function XeroConflictDialog({
       backLabel="Go back"
       onConfirm={conflict.can_move ? onMove : onClose}
       onBack={onClose}
-      // Escape and the backdrop close it either way: nothing has changed yet.
+      // Escape closes it either way: nothing has changed yet.
       onDismiss={onClose}
     >
       <p>

@@ -200,7 +200,7 @@ connected_by_user_id FROM pettycashv3.entities WHERE id = '<id>';` — a details
 - [ ] A module's settings pill and drawer section appear only while that module is actually on —
       confirm they don't flash in/out while the page model is still loading.
 - [ ] _Start Free Trial_ always opens `StartTrialDialog` first; only _Confirm_ posts
-      `start-trial`; _Go back_/Escape/backdrop post nothing.
+      `start-trial`; _Go back_/Escape post nothing; a backdrop click does nothing.
 - [ ] A refused trial start shows a toast and leaves the dialog open (don't lose the state).
 - [ ] Confirming a trial lands on its **Congratulations result in the cards' place**
       (2026-10-08) — "<Module> free trial has started — 30 days, free." — with the Settings
@@ -360,7 +360,7 @@ pettycashv3.entity_module_subscription WHERE entity_id = '<id>';` — a confirme
 - [ ] With no billing account yet, _New billing account_ opens the account sheet **over the
       offer** (the offer is not lost) rather than navigating away.
 - [ ] Open each of the four outcome dialogs (withdrawn / accepted / declined / expired) and
-      dismiss one via Escape or the backdrop, then reload — it reappears (not marked seen);
+      dismiss one via Escape, then reload — it reappears (not marked seen);
       dismiss one via _Done_, then reload — it does not reappear.
 - [ ] **DB:** `SELECT status, from_user_id, to_user_id, responded_at, outcome_seen_at FROM
 pettycashv3.subscription_transfer WHERE entity_id = '<id>' ORDER BY created_at DESC;` —

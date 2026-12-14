@@ -1,6 +1,6 @@
 // The confirmation modal rendered (Figma section 06): the module's name in its colour in the
 // title, the company, the sentences with their bold and coloured runs, Minty's mood, the
-// confirming button in its tone; Go back, Escape and the backdrop go back, nothing while busy.
+// confirming button in its tone; Go back and Escape go back (the backdrop does nothing), nothing while busy.
 
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
