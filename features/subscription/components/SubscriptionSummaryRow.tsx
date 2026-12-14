@@ -77,6 +77,7 @@ export type SummaryRowHandlers = {
 const CHIP: Record<Chip, string> = {
   Adding: "bg-status-info-bg text-status-info-ink",
   Reactivate: "bg-status-info-bg text-status-info-ink",
+  "Revert Cancellation": "bg-status-info-bg text-status-info-ink",
   Removing: "bg-status-warning-bg text-status-warning-ink",
 };
 

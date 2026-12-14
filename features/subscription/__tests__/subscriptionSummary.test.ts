@@ -564,9 +564,9 @@ describe("a tick pending (05·B)", () => {
     expect(v.pendingChange?.seam).toBe("subscribe");
   });
 
-  it("V51 / V61: ticking a cancellation or a suspension - Reactivate, confirm = resume / reactivate", () => {
+  it("V51 / V61: ticking a cancellation (Revert Cancellation) or a suspension (Reactivate), confirm = resume / reactivate", () => {
     const resumed = withTicks("M51", { PETTY_CASH: true });
-    expect(resumed.modules[0]).toMatchObject({ tick: "ticked", chip: "Reactivate" });
+    expect(resumed.modules[0]).toMatchObject({ tick: "ticked", chip: "Revert Cancellation" });
     expect(resumed.pendingChange?.seam).toBe("resume");
     if (resumed.panel.kind !== "changing") throw new Error(resumed.panel.kind);
     expect(resumed.panel.future).toMatchObject({

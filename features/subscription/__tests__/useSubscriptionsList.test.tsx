@@ -1453,7 +1453,7 @@ describe("useSubscriptionsList", () => {
     expect(result.current.changePrompt).toBeNull();
     // The open row's page model served the change: nothing was read again.
     expect(fetchMock.mock.calls.filter((c) => /\/modules$/.test(String(c[0]))).length).toBe(reads);
-    expect(result.current.summary.view?.modules[1].chip).toBe("Reactivate");
+    expect(result.current.summary.view?.modules[1].chip).toBe("Revert Cancellation");
     await act(() => result.current.confirmAccount(result.current.accountStep!.picked!));
     expect(posts.map((p) => [p.action, p.body])).toEqual([
       [MOVE, { entity: e.entity_id, account: "acc-company-a" }],

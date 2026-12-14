@@ -80,7 +80,7 @@ export type TickSeam =
   | "reactivate_ended";
 
 /** The chip on a changed card (05·B). */
-export type Chip = "Adding" | "Removing" | "Reactivate";
+export type Chip = "Adding" | "Removing" | "Reactivate" | "Revert Cancellation";
 
 /** The ticks the person has changed and not yet confirmed: the tick they want per module. */
 export type PendingTicks = Partial<Record<ModuleCode, boolean>>;
@@ -299,10 +299,14 @@ export function tickOf(card: ModuleCard): { tick: TickState; seam: TickSeam | nu
 
 /** The chip a changed card carries: what the confirmed change would do to it. */
 function chipOf(card: ModuleCard, wanted: boolean): Chip | null {
-  if (wanted)
+  if (wanted) {
+    // A plain cancellation being undone reads "Revert Cancellation" (the user, 2026-12-14); one
+    // that owes past-due days is paid for first, so it stays "Reactivate".
+    if (winding(card) && tickOf(card).seam !== "reactivate_ended") return "Revert Cancellation";
     return winding(card) || card.subscription_status === "past_due" || card.terminated
       ? "Reactivate"
       : "Adding";
+  }
   // Unticking: an active module is removed; a confirmed trial simply stops converting (no chip).
   return billable(card) ? "Removing" : null;
 }
