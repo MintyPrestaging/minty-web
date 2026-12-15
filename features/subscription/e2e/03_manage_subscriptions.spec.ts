@@ -29,6 +29,9 @@ const STUB_CREDS = {
 };
 const creds = () => credentials() ?? STUB_CREDS;
 const body = (page: Page) => page.getByRole("main");
+// "cancel" anywhere but the footer's standing sentence ("...renew monthly until cancellation
+// takes effect...", RowFooter's AUTO_RENEW), which every row carries.
+const SAYS_CANCEL = /cancel(?!lation takes effect)/i;
 
 async function stubApi(
   page: Page,
@@ -446,18 +449,19 @@ test.describe("manage subscriptions", () => {
     const landed = body(page).locator("[data-result]");
     await expect(landed).toHaveAttribute("data-result", "updated");
     await expect(landed).toContainText("Petty Cash's trial ends on");
-    await expect(landed).not.toContainText(/cancel/i);
+    await expect(landed).not.toContainText(SAYS_CANCEL);
 
     // Saved: still a trial, unticked, and ticking it again resumes it (`renew`).
     await page.goto(address);
     await expect(tick).not.toBeChecked();
     await expect(row).toContainText("Trial");
-    await expect(row).not.toContainText(/cancel/i);
+    await expect(row).not.toContainText(SAYS_CANCEL);
     await tick.click();
     await confirm.click();
-    // It bills: which account pays first, then "Continue Petty Cash" once it is done.
+    // It bills: which account pays first (one account, one card per payer since 2026-12-12: the
+    // "Payment method" sheet), then "Continue Petty Cash" once it is done.
     await page
-      .getByRole("dialog", { name: "Billing Accounts" })
+      .getByRole("dialog", { name: MULTI_BILLING_ACCOUNTS ? "Billing Accounts" : "Payment method" })
       .getByRole("button", { name: "Confirm" })
       .click();
     await expect.poll(() => actions).toEqual(["cancel", "renew"]);
