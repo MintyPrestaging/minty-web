@@ -277,9 +277,8 @@ export function chargeLine(
   const money = formatMinor(quote.amount, quote.currency);
   const days = `${shortDate(from)} – ${shortDate(to)}`;
   const after = `From ${shortDate(to)}, it is billed with your other entities.`;
-  if (quote.charge_when === "now") {
-    return `You'll be charged ${money} now for ${days}. ${after}`;
-  }
+  // Charged on Confirm: the screen says nothing (owner, 2026-12-15 - the "You'll be charged ... now" note is removed).
+  if (quote.charge_when === "now") return null;
   if (!on) return null;
   if (quote.charge_when === "renewal") {
     return `No charge today. On ${shortDate(on)}, your renewal adds ${entityName} for ${days}: ${money}. ${after}`;

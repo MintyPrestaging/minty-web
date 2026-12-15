@@ -355,8 +355,8 @@ pettycashv3.entity_module_subscription WHERE entity_id = '<id>';` — a confirme
       old payer paid past the recipient's next billing date it reads "No charge today. On [billing
       date], your renewal adds [entity] for [paid-up date] – [period end]: HKD …" and accepting
       charges nothing - that renewal's invoice then has the prorated line (e.g. M44 9 Jan – 23 Jan,
-      HKD 180.65) and no separate invoice on the paid-up date; paid up to before it, it reads
-      "You'll be charged HKD … now for …" and Confirm charges exactly that. Unticking a module or
+      HKD 180.65) and no separate invoice on the paid-up date; paid up to before it, it shows no
+      note (removed 2026-12-15) and Confirm still charges the quoted amount. Unticking a module or
       changing the account changes the figure; the footer note is not drawn beside the line.
 - [ ] On the recipient's review screen, every module the company holds starts **ticked**;
       unticking one marks it to be cancelled as part of accepting.

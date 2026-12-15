@@ -209,9 +209,7 @@ describe("the recipient's charge (the owner, 2026-12-15)", () => {
         },
         "M44",
       ),
-    ).toBe(
-      "You'll be charged HKD\u00a026.67 now for 18 Dec 2026 – 20 Dec 2026. From 20 Dec 2026, it is billed with your other entities.",
-    );
+    ).toBeNull();
   });
 
   it("no billing date yet: charged on the paid-up date, then monthly", () => {

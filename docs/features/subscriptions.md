@@ -1320,8 +1320,7 @@ payer's money does not cover, and the subscription moves.
     nothing about money"). The days are always those after the outgoing payer's money runs out
     (PT), to the end of the recipient's period containing it; what the API's rule
     (`transfers.charge_timing`) decides is WHEN: PT before the recipient's next billing date →
-    charged on Confirm ("You'll be charged HKD 26.67 now for 18 Dec 2026 – 20 Dec 2026. From 20 Dec
-    2026, it is billed with your other entities."); PT on or after it → nothing now, the next
+    charged on Confirm (no note is drawn - removed 2026-12-15; `chargeLine` returns null); PT on or after it → nothing now, the next
     renewal carries it ("No charge today. On 23 Dec 2026, your renewal adds M44 for 9 Jan 2027 –
     23 Jan 2027: HKD 180.65. …"); no billing date yet → charged on PT, renewing monthly from the
     period's end. `chargeLine` (lib/transfer.ts) words it in a grey box above Confirm

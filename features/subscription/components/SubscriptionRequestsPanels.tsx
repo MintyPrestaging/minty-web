@@ -404,7 +404,11 @@ export function IncomingRequestReview({
 
       <p className="text-[15px] leading-relaxed text-text-secondary">
         {row.joins_as_admin && <>{JOINS_AS_ADMIN_NOTE} </>}
-        {unconfirmed ? UNCONFIRMED_NOTE : charge ? null : TRANSFER_CHARGE_NOTE}
+        {unconfirmed
+          ? UNCONFIRMED_NOTE
+          : charge || reviewed.quote?.charge_when === "now"
+            ? null
+            : TRANSFER_CHARGE_NOTE}
       </p>
     </section>
   );
