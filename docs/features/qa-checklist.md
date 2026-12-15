@@ -351,13 +351,11 @@ pettycashv3.entity_module_subscription WHERE entity_id = '<id>';` — a confirme
 - [ ] With a request already pending, _Withdraw request_ fires with **no confirmation dialog**
       (there's nothing to lose), shows "Transfer request has been withdrawn", then returns to the
       picker.
-- [ ] The recipient's review names the charge above Confirm (the owner, 2026-12-15): with the
-      old payer paid past the recipient's next billing date it reads "No charge today. On [billing
-      date], your renewal adds [entity] for [paid-up date] – [period end]: HKD …" and accepting
-      charges nothing - that renewal's invoice then has the prorated line (e.g. M44 9 Jan – 23 Jan,
-      HKD 180.65) and no separate invoice on the paid-up date; paid up to before it, it shows no
-      note (removed 2026-12-15) and Confirm still charges the quoted amount. Unticking a module or
-      changing the account changes the figure; the footer note is not drawn beside the line.
+- [ ] The recipient's review draws **no charge box** above Confirm (the owner, 2026-12-15: the box
+      was removed): no "You'll be charged …" or "No charge today …" line in any case. Whenever the
+      API priced the ticks, the footer's general charge note is not drawn either. The charge itself
+      is unchanged: on Confirm when paid up to before the recipient's next billing date, otherwise
+      on their renewal (a prorated line, e.g. M44 9 Jan – 23 Jan, HKD 180.65).
 - [ ] On the recipient's review screen, every module the company holds starts **ticked**;
       unticking one marks it to be cancelled as part of accepting.
 - [ ] With only one module ticked, attempt to untick it — the checkbox and its card must go

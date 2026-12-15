@@ -430,7 +430,7 @@ describe("SubscriptionRequestsScreen", () => {
     ]);
   });
 
-  it("07-D names the charge and when (the owner, 2026-12-15), re-read for the ticks and the account", async () => {
+  it("07-D draws no charge box (the owner, 2026-12-15), the quote re-read for the ticks and the account", async () => {
     const asked: string[] = [];
     fetchMock.mockImplementation(async (input) => {
       const url = new URL(String(input));
@@ -461,13 +461,9 @@ describe("SubscriptionRequestsScreen", () => {
     render(<SubscriptionRequestsScreen today={TODAY} />);
     const review = await screen.findByRole("region", { name: "Transfer request" });
     const panel = within(review).getByRole("region", { name: "Subscription Summary" });
-    // (testing-library folds the money's non-breaking space into a plain one)
-    expect(
-      await within(panel).findByText(
-        "No charge today. On 23 Dec 2026, your renewal adds New Company Limited for 9 Jan 2027 – 23 Jan 2027: HKD 180.65. From 23 Jan 2027, it is billed with your other entities.",
-      ),
-    ).toBeInTheDocument();
-    // The footer's general note gives way to the line that says it exactly.
+    await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    // No charge box (removed 2026-12-15), and the footer's general note stays hidden.
+    expect(panel.querySelector("[data-transfer-charge]")).toBeNull();
     expect(screen.queryByText(/charged to your selected billing account/)).toBeNull();
     expect(asked.at(-1)).toBe("?codes=PAYMENT_REQUEST%2CPETTY_CASH&billing_group_id=acc-harbour");
 
@@ -487,7 +483,7 @@ describe("SubscriptionRequestsScreen", () => {
     );
   });
 
-  it("07-D dates the charge and the expiry on the entity's calendar, not UTC", async () => {
+  it("07-D dates the expiry on the entity's calendar, not UTC", async () => {
     serve({
       "GET /api/me/subscriptions/transfers": {
         transfers: [{ ...INCOMING_REQUEST, expires_at: "2026-12-20T18:00:00Z" }],
@@ -514,13 +510,8 @@ describe("SubscriptionRequestsScreen", () => {
     });
     render(<SubscriptionRequestsScreen today={TODAY} />);
     const review = await screen.findByRole("region", { name: "Transfer request" });
-    // 20:00 UTC is already the next day in Hong Kong.
-    expect(
-      await within(review).findByText(
-        /On 23 Dec 2026, your renewal adds New Company Limited for 9 Jan 2027 – 23 Jan 2027/,
-      ),
-    ).toBeInTheDocument();
-    expect(within(review).getByText("Expires 21 Dec 2026")).toBeInTheDocument();
+    // 18:00 UTC on the 20th is already the 21st in Hong Kong.
+    expect(await within(review).findByText("Expires 21 Dec 2026")).toBeInTheDocument();
   });
 
   it("07-D with no billing account: Confirm stays ready and opens the account sheet, and New billing account opens the sheet over the offer", async () => {

@@ -343,17 +343,6 @@ export function IncomingRequestReview({
             </p>
           )}
 
-          {/* THE CHARGE, said before Confirm (the owner, 2026-12-15): how much, for which days,
-              and when - now, or on their next renewal. The inherited-trial lines stay gone. */}
-          {charge && (
-            <p
-              data-transfer-charge
-              className="rounded-lg border border-border-default bg-surface-sunk px-3.5 py-2.5 text-[15px] leading-relaxed text-text-primary"
-            >
-              {charge}
-            </p>
-          )}
-
           {blocked && (
             <div
               role="status"

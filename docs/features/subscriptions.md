@@ -1316,20 +1316,18 @@ payer's money does not cover, and the subscription moves.
   - **Decline exists.** The design draws no way to refuse a request; the API has one
     (`accept: false`) and a request the person cannot take (blockers) would otherwise sit
     forever, so _Decline_ sits under _Confirm Subscription Transfer_.
-  - **07-D names the charge and when** (the owner, 2026-12-15; replaces 2026-09-24's "07-D says
-    nothing about money"). The days are always those after the outgoing payer's money runs out
-    (PT), to the end of the recipient's period containing it; what the API's rule
-    (`transfers.charge_timing`) decides is WHEN: PT before the recipient's next billing date →
-    charged on Confirm (no note is drawn - removed 2026-12-15; `chargeLine` returns null); PT on or after it → nothing now, the next
-    renewal carries it ("No charge today. On 23 Dec 2026, your renewal adds M44 for 9 Jan 2027 –
-    23 Jan 2027: HKD 180.65. …"); no billing date yet → charged on PT, renewing monthly from the
-    period's end. `chargeLine` (lib/transfer.ts) words it in a grey box above Confirm
-    (`data-transfer-charge`), from `GET /api/me/subscriptions/transfers/{id}/quote?codes=…&billing_group_id=…`
-    (`getTransferQuote`), re-read whenever the ticks or the account change (`useSubscriptionRequests`,
-    keyed so a quote for an earlier choice is never shown). While it is read, or when nothing
-    ticked is charged for (or the read fails), no line is drawn and the footer keeps its general
-    note ("charged to your selected billing account from the date that transfer is completed");
-    with a line, that note is not drawn. Never for a company whose billing nobody has confirmed.
+  - **07-D draws no charge box** (the owner, 2026-12-15: the grey box above Confirm, added the same
+    day, was removed). The API still prices the transfer and charges as before - the days after the
+    outgoing payer's money runs out (PT) to the end of the recipient's period containing it; PT before
+    the recipient's next billing date → charged on Confirm, PT on or after it → the next renewal
+    carries it, no billing date yet → charged on PT. The quote
+    (`GET /api/me/subscriptions/transfers/{id}/quote?codes=…&billing_group_id=…`, `getTransferQuote`)
+    is still re-read whenever the ticks or the account change (`useSubscriptionRequests`). It only
+    decides the footer: while it is read, or when nothing ticked is charged for (or the read fails),
+    the footer keeps its general note ("charged to your selected billing account from the date that
+    transfer is completed"); with a quote, no charge text is drawn. `chargeLine` (lib/transfer.ts)
+    still words the renewal and paid-up cases (null for "now"), but nothing renders it. Never for a
+    company whose billing nobody has confirmed.
     Its days - and the declined note's paid-up date and the expiry chip - are on the ENTITY's
     calendar (`zonedDay` with `ReviewedRequest.zone`, the offered company page's `timezone`;
     UTC until that is read): 20:00 UTC on 22 Dec is 23 Dec in Hong Kong.
