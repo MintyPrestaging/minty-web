@@ -18,7 +18,7 @@
  *   ticked, an ACTIVE card unticked. A ticked card turns teal exactly like an active one, and
  *   the changed card carries a chip - Adding (a trial confirmed, an expired trial subscribed),
  *   Reactivate (a cancellation resumed, a suspension reactivated), Removing (an active module
- *   cancelled); a confirmed trial unticked carries none (the NX-frames).
+ *   cancelled, or a confirmed trial unticked - the user, 2026-12-15).
  * - "Billable" = ACTIVE or CANCELLATION_PENDING. The bundle (`summary.bundle_name`, its price)
  *   applies only when BOTH are billable; a trial is not billable, so the price is HKD 0 while a
  *   trial is the only thing alive, and the amount box is greyed when nothing is charged.
@@ -313,8 +313,8 @@ function chipOf(card: ModuleCard, wanted: boolean): Chip | null {
       ? "Reactivate"
       : "Adding";
   }
-  // Unticking: an active module is removed; a confirmed trial simply stops converting (no chip).
-  return billable(card) ? "Removing" : null;
+  // Unticking: an active module, or a confirmed trial (it stops converting), is removed.
+  return billable(card) || trialConfirmed(card) ? "Removing" : null;
 }
 
 /** The tick as shown - the pending one when the person changed it - and whether it changed. */

@@ -613,9 +613,9 @@ describe("a tick pending (05·B)", () => {
     expect(v.pendingChange?.seam).toBe("reactivate_ended");
   });
 
-  it("NX21a: unticking a confirmed trial - no chip, the confirmed price now, nothing after", () => {
+  it("NX21a: unticking a confirmed trial - Removing, the confirmed price now, nothing after", () => {
     const v = withTicks("N21a", { PETTY_CASH: false });
-    expect(v.modules[0]).toMatchObject({ tick: "unticked", chip: null, changed: true });
+    expect(v.modules[0]).toMatchObject({ tick: "unticked", chip: "Removing", changed: true });
     expect(v.modules[0].view.live).toBe(false);
     if (v.panel.kind !== "changing") throw new Error(v.panel.kind);
     expect(v.panel.current).toMatchObject({

@@ -283,7 +283,7 @@ describe("SubscriptionSummaryRow", () => {
     expect(view.pendingChange).toMatchObject({ code: "PETTY_CASH", seam: "cancel" });
   });
 
-  it("V21: ticking a trial - Adding, teal; NX21a: unticking a confirmed trial - no chip, no future", () => {
+  it("V21: ticking a trial - Adding, teal; NX21a: unticking a confirmed trial - Removing, no future", () => {
     show("M21", WALLET, { PETTY_CASH: true });
     const pc = screen.getByRole("article", { name: "Petty Cash" });
     expect(pc).toHaveAttribute("data-ticked", "true");
@@ -299,11 +299,11 @@ describe("SubscriptionSummaryRow", () => {
     expect(within(p).getByText(/Future Subscription/)).toBeInTheDocument();
   });
 
-  it("NX21a: unticking a confirmed trial - no chip, the trial now and nothing after", () => {
+  it("NX21a: unticking a confirmed trial - Removing, the trial now and nothing after", () => {
     show("N21a", WALLET, { PETTY_CASH: false });
     const pc = screen.getByRole("article", { name: "Petty Cash" });
     expect(pc).toHaveAttribute("data-ticked", "false");
-    expect(within(pc).queryByText(/Adding|Removing|Reactivate/)).not.toBeInTheDocument();
+    expect(within(pc).getByText("Removing")).toHaveAttribute("data-chip", "Removing");
     const p = panel();
     expect(within(p).getByText("Petty Cash")).toBeInTheDocument();
     expect(within(p).queryByText("(Free Trial)")).not.toBeInTheDocument();

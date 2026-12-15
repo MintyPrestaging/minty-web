@@ -717,8 +717,8 @@ design's rules live (`buildSummaryView(page, entity, wallet, today, pending)`, `
 - **A press is a change pending, not a request** (05·B). The box flips in place, the card takes
   the live fill if it is now ticked (a confirmed trial unticked loses it), and a chip under its
   status names the change: **Adding** (a trial or an expired trial ticked), **Reactivate**
-  (cancellation pending or suspended ticked; "Restoring" until the user, 2026-12-14), **Removing** (an active module unticked); a
-  confirmed trial unticked shows none (the NX-frames: the trial simply stops). The panel takes
+  (cancellation pending or suspended ticked; "Restoring" until the user, 2026-12-14), **Removing** (an active module, or a confirmed
+  trial, unticked; the trial then stops - the user, 2026-12-15). The panel takes
   the changing form at once — Current (what bills now) and Future (the modules ticked after the
   change — "Petty Cash only", the bundle when both survive, "No modules selected") — and a teal **Confirm
   Subscription Change** button appears under it. A second press undoes the change; closing the
