@@ -39,6 +39,8 @@ function Part({ part }: { part: ResultPart }) {
   if (part.style === "strong")
     return <strong className="font-bold text-text-primary">{part.text}</strong>;
   if (part.style === "company") return <span className="text-text-link">{part.text}</span>;
+  // The bundle's name in teal, as the title draws it ("You have unlocked Super Minty").
+  if (part.style === "bundle") return <span className="font-bold text-text-link">{part.text}</span>;
   return <span className={`font-bold ${PLAN_TONE[part.style]}`}>{part.text}</span>;
 }
 

@@ -54,7 +54,8 @@ describe("ChangeDialog", () => {
   it("Cancel Subscription? - the red button, Minty sad", () => {
     const { dialog } = show(["PETTY_CASH", "PAYMENT_REQUEST"]);
     expect(dialog).toHaveAccessibleName("Cancel Subscription?");
-    expect(within(dialog).getByText("No modules are selected.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Super Minty")).toHaveClass("text-text-link");
+    expect(within(dialog).getByText(/will be removed\./)).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Confirm Cancellation" })).toHaveAttribute(
       "data-tone",
       "red",

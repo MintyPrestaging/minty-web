@@ -956,7 +956,8 @@ The dialog family (`components/ui/ModalFrame`, `components/ui/ConfirmDialog`, `L
 - **Which modal**: a removal beside an addition → **Subscription Changes** (C-01: "<Removed>
   will be **removed**. You'll continue to have access for another 30 days. <Added> will be
   **added**. You'll have access immediately.", _Confirm Changes_ in orange, Minty surprised); a
-  removal leaving nothing ticked → **Cancel Subscription?** (B-06: "No modules are selected." /
+  removal leaving nothing ticked → **Cancel Subscription?** (B-06: "<Module> will be removed." - **Super Minty** in teal when
+  both paid modules end, one already winding down included - /
   "Your Minty subscription will be cancelled after 30 days.", _Confirm Cancellation_ in red,
   Minty sad — a module winding down is not ticked, so removing the other one asks this); a
   removal while the other module stays ticked → **Remove <Module>?** (B-05: "You've chosen to

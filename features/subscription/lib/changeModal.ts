@@ -228,12 +228,17 @@ export function buildChangeModal(page: ModulePage, codes: ModuleCode[]): ChangeM
         page.timezone,
       );
     if (tickedAfter.length === 0) {
+      // Every paid module ends (one winding down counts): both are the bundle, else the one.
+      const ending: ModuleRef =
+        page.cards.filter(billable).length >= 2
+          ? { code: "PETTY_CASH", name: page.summary?.bundle_name || "Super Minty", tone: "bundle" }
+          : ref(removedPaid[0].card);
       return {
         kind: "cancel_subscription",
         title: { lead: "Cancel Subscription?", module: null, tail: "" },
         image: "sad",
         paragraphs: [
-          [plain("No modules are selected.")],
+          [named(ending), plain(" will be removed.")],
           [plain("Your Minty subscription will be cancelled after 30 days.")],
         ],
         confirmLabel: CONFIRM_CANCELLATION,

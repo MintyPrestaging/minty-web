@@ -94,17 +94,32 @@ describe("buildChangeModal (section 06)", () => {
     const both = buildChangeModal(SUMMARY_FIXTURES.M44, ["PETTY_CASH", "PAYMENT_REQUEST"])!;
     expect(both.kind).toBe("cancel_subscription");
     expect(both.title.lead).toBe("Cancel Subscription?");
+    // Both paid modules end: the bundle is named, in its teal.
     expect(text(both)).toEqual([
-      "No modules are selected.",
+      "Super Minty will be removed.",
       "Your Minty subscription will be cancelled after 30 days.",
     ]);
+    expect(both.paragraphs[0][0]).toEqual({ text: "Super Minty", style: "bundle" });
     expect(both.confirmLabel).toBe(CONFIRM_CANCELLATION);
     expect(both.confirmTone).toBe("red");
     expect(both.image).toBe("sad");
     // The other module winding down is not ticked: nothing is left.
-    expect(buildChangeModal(SUMMARY_FIXTURES.M45, ["PETTY_CASH"])?.kind).toBe(
-      "cancel_subscription",
-    );
+    const last = buildChangeModal(SUMMARY_FIXTURES.M45, ["PETTY_CASH"])!;
+    expect(last.kind).toBe("cancel_subscription");
+    // Payment Request already winding down, Petty Cash the last: both end - Super Minty.
+    expect(text(last)[0]).toBe("Super Minty will be removed.");
+  });
+
+  it("the only paid module removed - Cancel Subscription? names it, in its colour", () => {
+    const only = SUMMARY_FIXTURES.M44.cards.filter((c) => c.code === "PETTY_CASH");
+    const page = { ...SUMMARY_FIXTURES.M44, cards: only };
+    const one = buildChangeModal(page, ["PETTY_CASH"])!;
+    expect(one.kind).toBe("cancel_subscription");
+    expect(text(one)).toEqual([
+      "Petty Cash will be removed.",
+      "Your Minty subscription will be cancelled after 30 days.",
+    ]);
+    expect(one.paragraphs[0][0]).toEqual({ text: "Petty Cash", style: "petty" });
   });
 
   // R1 (owner, 2026-11-10): unticking a trial only stops it continuing on a paid plan. The trial
