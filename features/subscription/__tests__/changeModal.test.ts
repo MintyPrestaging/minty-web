@@ -13,6 +13,7 @@ import {
   menuCodes,
   reactivationQuoteModal,
   ticksFor,
+  ticksOnlyFor,
 } from "@/features/subscription/lib/changeModal";
 import type { ReactivationQuote } from "@/features/subscription/api/moduleSettings";
 import { longDate, utcDay } from "@/features/subscription/lib/subscriptionSummary";
@@ -223,6 +224,16 @@ describe("the ⋮'s items (05·D)", () => {
     });
     expect(ticksFor(f.M45, ["PAYMENT_REQUEST"])).toEqual({ PAYMENT_REQUEST: true });
     expect(ticksFor(f.M11, ["PETTY_CASH"])).toEqual({});
+  });
+
+  it("a ?tick= arrival only ever ticks: an already-ticked module is left alone", () => {
+    const f = SUMMARY_FIXTURES;
+    // M44: both Active - a replayed tick changes nothing (it used to flip them to Removing).
+    expect(ticksOnlyFor(f.M44, ["PETTY_CASH", "PAYMENT_REQUEST"])).toEqual({});
+    // M45's Payment Request is unticked: ticked, as before.
+    expect(ticksOnlyFor(f.M45, ["PAYMENT_REQUEST"])).toEqual({ PAYMENT_REQUEST: true });
+    // No tick to give, or a code the company does not have: nothing.
+    expect(ticksOnlyFor(f.M11, ["PETTY_CASH"])).toEqual({});
   });
 
   it("each item lands on the modal for exactly that change", () => {

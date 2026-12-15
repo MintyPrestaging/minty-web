@@ -521,8 +521,11 @@ started=<code>` and let the list rebuild the row from the company's page model a
   and no modal opens, so the person reads the money first — which matters most for _Activate_,
   whose confirmation charges the card. The list seeds the tick once the row's page model is in
   (`useSubscriptionsList`, the same wait `?started=` makes; the ticks are keyed per company, so
-  seeding early would be invisible and would burn the "Calculating…" beat), and `ticksFor`
-  refuses a code the company does not have or one with no tick to give.
+  seeding early would be invisible and would burn the "Calculating…" beat), and `ticksOnlyFor`
+  refuses a code the company does not have, one with no tick to give, and one **already ticked** —
+  `?tick=` only ever ticks (2026-12-15: a reload after paying replayed it and flipped the module
+  just bought to "Removing"). Once read, `tick` is taken off the URL (`router.replace`, `entity`
+  kept), so a reload, back/forward or restored tab cannot replay it.
 - **The "Payment failed" banner opens the billing account** (2026-09-29, the user: "it opens
   the Manage billing details and Payment Methods of the problematic billing account"). Frame
   03-F's "here" is `useModulePage.updatePaymentMethod` → `BILLING.account({ entity })` =

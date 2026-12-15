@@ -48,8 +48,9 @@ import {
 const MOVE = "accounts/move";
 
 const push = vi.fn();
+const replace = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push, replace: vi.fn(), back: vi.fn() }),
+  useRouter: () => ({ push, replace, back: vi.fn() }),
 }));
 // "Back" to where the person came from: recorded, not followed (jsdom has no history to walk).
 const goBack = vi.hoisted(() => vi.fn());
@@ -95,6 +96,7 @@ describe("useSubscriptionsList", () => {
     vi.stubGlobal("fetch", fetchMock);
     setAuth("h.eyJ1c2VyX2lkIjoidTEifQ.s", "", "");
     push.mockReset();
+    replace.mockReset();
     goBack.mockReset();
   });
 
@@ -1227,6 +1229,35 @@ describe("useSubscriptionsList", () => {
     });
     // Arriving posts nothing and asks nothing - the person confirms.
     expect(result.current.changePrompt).toBeNull();
+    expect(fetchMock.mock.calls.every((c) => (c[1]?.method ?? "GET") === "GET")).toBe(true);
+  });
+
+  it("?tick= on a module already ticked does nothing - a reload after paying never unticks it", async () => {
+    // M44: Petty Cash is Active (ticked). Replaying `?tick=PETTY_CASH` (a reload after paying)
+    // used to flip it to "Removing", one press from cancelling what was just bought.
+    serveRow(fetchMock, SUMMARY_FIXTURES.M44);
+    const e = ENTITIES[0];
+    window.history.replaceState(
+      null,
+      "",
+      `/subscription/subscriptions?entity=${e.entity_id}&tick=PETTY_CASH`,
+    );
+    const { result } = renderHook(
+      () =>
+        useSubscriptionsList({ focusEntityId: e.entity_id, tickCode: "PETTY_CASH", today: TODAY }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.summary.view).toBeTruthy());
+    // The tick is spent: taken off the URL so nothing can replay it.
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith(`/subscription/subscriptions?entity=${e.entity_id}`, {
+        scroll: false,
+      }),
+    );
+    const pc = result.current.summary.view!.modules.find((m) => m.code === "PETTY_CASH")!;
+    expect(pc.tick).toBe("ticked");
+    expect(pc.chip ?? null).toBeNull();
+    expect(result.current.summary.view!.pendingChange ?? null).toBeNull();
     expect(fetchMock.mock.calls.every((c) => (c[1]?.method ?? "GET") === "GET")).toBe(true);
   });
 

@@ -351,6 +351,9 @@ pettycashv3.entity_module_subscription WHERE entity_id = '<id>';` — a confirme
 - [ ] With a request already pending, _Withdraw request_ fires with **no confirmation dialog**
       (there's nothing to lose), shows "Transfer request has been withdrawn", then returns to the
       picker.
+- [ ] Manage Subscriptions: Activate a module from the list, Confirm, then **reload**: the URL
+      has no `tick=`, and the module stays ticked with no "Removing" chip and "No pending
+      changes". Opening `…?entity=<id>&tick=<an Active module>` by hand does the same.
 - [ ] The recipient's review draws **no charge box** above Confirm (the owner, 2026-12-15: the box
       was removed): no "You'll be charged …" or "No charge today …" line in any case. Whenever the
       API priced the ticks, the footer's general charge note is not drawn either. The charge itself

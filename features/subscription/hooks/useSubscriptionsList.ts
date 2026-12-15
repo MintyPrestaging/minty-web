@@ -126,6 +126,7 @@ import {
   menuCodes,
   reactivationQuoteModal,
   ticksFor,
+  ticksOnlyFor,
   type ChangeModal,
 } from "@/features/subscription/lib/changeModal";
 import {
@@ -608,8 +609,11 @@ export function useSubscriptionsList({
   // Arrived from a module card's CTA: tick that module, once, when the row's page model is in.
   // Waiting is the point - the ticks are keyed by company AND read against the cards, so a tick
   // seeded before the answer would be invisible and would burn the "Calculating…" beat. It
-  // refuses rather than guesses: `ticksFor` drops a code the company does not have or one whose
-  // card has no tick to give (a module never started keeps its Start Free Trial button).
+  // refuses rather than guesses, and only ever ticks: `ticksOnlyFor` drops a code the company
+  // does not have, one whose card has no tick to give (a module never started keeps its Start
+  // Free Trial button) and one already ticked (2026-12-15: a reload after paying replayed
+  // `?tick=` and unticked the module just bought, "Removing"). Once read, `tick` is taken off
+  // the URL, so a reload, back/forward or a restored tab cannot replay it.
   // The latch is a ref, not state: the React compiler forbids setState inside an effect, and
   // this is bookkeeping the render does not read. Keyed by company and code, so a second
   // arrival for another module seeds again while a re-render never does.
@@ -619,8 +623,13 @@ export function useSubscriptionsList({
     const key = `${openEntity.entity_id}#${tickCode}`;
     if (tickSeeded.current === key) return;
     tickSeeded.current = key;
-    const pending = ticksFor(summaryPage, tickCode.split(",") as ModuleCode[]);
+    const pending = ticksOnlyFor(summaryPage, tickCode.split(",") as ModuleCode[]);
     if (Object.keys(pending).length > 0) summary.setTicksFor(openEntity.entity_id, pending);
+    const here = new URL(window.location.href);
+    if (here.searchParams.has("tick")) {
+      here.searchParams.delete("tick");
+      router.replace(`${here.pathname}${here.search}`, { scroll: false });
+    }
     // The company is identified by its id; the page model must have loaded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tickCode, openEntity?.entity_id, summaryPage !== null]);

@@ -148,7 +148,24 @@ export function menuCodes(
   return page.cards.filter((c) => tickOf(c).tick === "unticked").map((c) => c.code);
 }
 
-/** The ticks that flip the modules named: each to the opposite of what the API says. */
+/**
+ * The ticks an arrival with `?tick=` asks for: only ever a tick. A module already ticked
+ * (Active, a confirmed trial), one with no tick to give, or one the company does not have is
+ * left alone - a reload after paying replays the URL, and flipping would untick what was just
+ * bought (2026-12-15).
+ */
+export function ticksOnlyFor(page: ModulePage, codes: ModuleCode[]): PendingTicks {
+  const unticked = codes.filter((code) => {
+    const card = page.cards.find((c) => c.code === code);
+    return card !== undefined && tickOf(card).tick === "unticked";
+  });
+  return ticksFor(page, unticked);
+}
+
+/**
+ * The ticks that flip the modules named: each to the opposite of what the API says (the ⋮
+ * menu's Cancel / Reactivate). A `?tick=` arrival uses `ticksOnlyFor` instead.
+ */
 export function ticksFor(page: ModulePage, codes: ModuleCode[]): PendingTicks {
   const pending: PendingTicks = {};
   for (const code of codes) {
