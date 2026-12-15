@@ -206,6 +206,14 @@ export type TransferQuote = {
   anchor_at: string;
   /** True when this handover is what establishes their billing date. */
   anchor_is_new: boolean;
+  /**
+   * WHEN it is charged (the owner, 2026-12-15): `now` on Confirm; `renewal` on their next
+   * renewal, as a line of it; `paid_through` on the paid-up date (they have no billing date
+   * yet). Absent from an older API.
+   */
+  charge_when?: "now" | "renewal" | "paid_through";
+  /** ISO; the day it is charged. */
+  charge_on?: string;
 };
 
 /** A free trial the incoming payer would INHERIT. One entry per conversion DATE, not per module. */
@@ -385,6 +393,29 @@ export function getOfferedCompany(transferId: string): Promise<ModulePage> {
   return apiFetch<ModulePage>(
     `/api/me/subscriptions/transfers/${encodeURIComponent(transferId)}/company`,
   );
+}
+
+/**
+ * 07-D's charge (the owner, 2026-12-15): what accepting this request costs and WHEN, priced for
+ * the modules ticked (`codes`; omitted = all) and the account chosen - the accept's own rule.
+ * Null when nothing ticked is charged for (trials only).
+ */
+export async function getTransferQuote(
+  transferId: string,
+  { codes, billingGroupId }: { codes?: string[]; billingGroupId?: string | null } = {},
+  signal?: AbortSignal,
+): Promise<TransferQuote | null> {
+  const data = await apiFetch<{ quote?: TransferQuote | null }>(
+    `/api/me/subscriptions/transfers/${encodeURIComponent(transferId)}/quote`,
+    {
+      signal,
+      query: {
+        ...(codes ? { codes: codes.join(",") } : {}),
+        ...(billingGroupId ? { billing_group_id: billingGroupId } : {}),
+      },
+    },
+  );
+  return data?.quote ?? null;
 }
 
 export async function listIncomingTransfers(signal?: AbortSignal): Promise<IncomingTransfer[]> {

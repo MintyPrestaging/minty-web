@@ -111,6 +111,20 @@ export const SUBSCRIBER_OPTIONS_BLOCKED: SubscriberOptions = {
   ],
 };
 
+/**
+ * 07-D's charge as the API now says it (the owner, 2026-12-15): the old payer's money runs out
+ * on day 21, after this person's next billing date (day 1), so nothing is charged on Confirm and
+ * their renewal on day 1 carries days 21-30.
+ */
+export const QUOTE_ON_RENEWAL = {
+  ...QUOTE(9),
+  amount: 12414,
+  period_start: iso(1),
+  period_end: iso(30),
+  charge_when: "renewal" as const,
+  charge_on: iso(1),
+};
+
 /** 07-D: a request offered to the signed-in person, priced. */
 export const INCOMING_REQUEST: IncomingTransfer = {
   id: "t-1",
@@ -123,7 +137,7 @@ export const INCOMING_REQUEST: IncomingTransfer = {
   expires_at: iso(5),
   amount: 8800,
   currency: "HKD",
-  quote: QUOTE(9),
+  quote: QUOTE_ON_RENEWAL,
   trials: [],
   blockers: [],
 };

@@ -8,9 +8,11 @@
  *   against the recipient's billing anchor), why it cannot go ahead (`blockers`, the API's
  *   words), and the offer already waiting (`pending_transfer`), if any;
  * - the recipient's side (07-D/E/F/M): `/api/me/subscriptions/transfers` - the offers made to
- *   the signed-in person, each with the company, who asks, and blockers. ACCEPTING CHARGES
- *   NOTHING - the API takes no money for days that have not started and parks the charge until
- *   they do - so neither the `quote` on those rows nor the inherited trials are drawn.
+ *   the signed-in person, each with the company, who asks, and blockers. The review says what
+ *   accepting charges and WHEN (the owner, 2026-12-15; `chargeLine`): the days after the
+ *   outgoing payer's money runs out, either at once (they end before the recipient's next
+ *   billing date) or on the recipient's renewal, priced by the API for the modules ticked and
+ *   the account chosen (`/transfers/{id}/quote`). The inherited trials are not drawn.
  *
  * Money from these routes is in MINOR units (the engine's invoices: 8800 = HKD 88.00) - unlike
  * the module page's cards - so it is formatted here, once. Pure.
@@ -21,9 +23,15 @@ import type {
   PendingTransfer,
   SubscriberCandidate,
   SubscriberOptions,
+  TransferQuote,
 } from "@/features/subscription/api/payerPortal";
 import { MULTI_BILLING_ACCOUNTS } from "@/features/subscription/lib/billingAccountRule";
-import { longDate, shortDate, utcDay } from "@/features/subscription/lib/subscriptionSummary";
+import {
+  longDate,
+  shortDate,
+  utcDay,
+  zonedDay,
+} from "@/features/subscription/lib/subscriptionSummary";
 import { formatPrice } from "@minty/shared/money";
 
 /** Any member may be picked (the owner, 2026-12-12): one below admin becomes admin on accepting. */
@@ -241,8 +249,46 @@ export function undatedDecline(modules: DeclinedModule[], endsOn: Date | null): 
   return `We can't tell when ${list(paid)} would stop being billed, so this can't go ahead. Refresh and try again.`;
 }
 
-/** The expiry chip on a request: "Expires 27 Sept 2026". */
-export function expiresLabel(row: IncomingTransfer): string | null {
-  const day = utcDay(row.expires_at);
+/**
+ * 07-D: what accepting charges and when, from the API's quote (the owner, 2026-12-15). The days
+ * are always the same - from where the outgoing payer's money runs out to the end of the
+ * recipient's period containing it; what changes is when and on which invoice:
+ *
+ * - `now`: they end before the recipient's next billing date, so they are charged on Confirm;
+ * - `renewal`: nothing now - the recipient's next renewal carries them as one line;
+ * - `paid_through`: no billing date yet - charged on the paid-up date, which starts the cycle.
+ *
+ * Null with no quote (nothing billable, or the read failed) - the screen then says nothing
+ * rather than a figure it does not have. `zone` is the entity's (`ModulePage.timezone`): the
+ * days are printed on its calendar.
+ */
+export function chargeLine(
+  quote: TransferQuote | null | undefined,
+  entityName: string,
+  zone?: string | null,
+): string | null {
+  if (!quote || !quote.charge_when) return null;
+  // On the entity's calendar (the owner's rule, 2026-11-04): an instant late in a UTC day is
+  // already the next day there. No zone (an older API): UTC.
+  const from = zonedDay(quote.covers_from, zone);
+  const to = zonedDay(quote.covers_to, zone);
+  const on = zonedDay(quote.charge_on, zone);
+  if (!from || !to) return null;
+  const money = formatMinor(quote.amount, quote.currency);
+  const days = `${shortDate(from)} – ${shortDate(to)}`;
+  const after = `From ${shortDate(to)}, it is billed with your other entities.`;
+  if (quote.charge_when === "now") {
+    return `You'll be charged ${money} now for ${days}. ${after}`;
+  }
+  if (!on) return null;
+  if (quote.charge_when === "renewal") {
+    return `No charge today. On ${shortDate(on)}, your renewal adds ${entityName} for ${days}: ${money}. ${after}`;
+  }
+  return `No charge today. On ${shortDate(on)}, you'll be charged ${money} for ${days}. From ${shortDate(to)}, it renews monthly.`;
+}
+
+/** The expiry chip on a request: "Expires 27 Sept 2026" - on the entity's calendar when its zone is known. */
+export function expiresLabel(row: IncomingTransfer, zone?: string | null): string | null {
+  const day = zonedDay(row.expires_at, zone);
   return day ? `Expires ${shortDate(day)}` : null;
 }

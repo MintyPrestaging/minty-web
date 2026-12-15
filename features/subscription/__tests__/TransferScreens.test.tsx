@@ -393,8 +393,8 @@ describe("SubscriptionRequestsScreen", () => {
     expect(within(panel).getByText("Visa 4121")).toBeInTheDocument();
     // Its network's mark in the same white chip as every list of cards (the user, 2026-11-25).
     expect(panel.querySelector('[data-card-chip] [data-brand="visa"]')).not.toBeNull();
-    // NO MONEY LINE: accepting takes nothing, so the panel names no figure and no date.
-    expect(within(panel).queryByText(/You’ll be charged/)).toBeNull();
+    // No quote read (the route answers 404 here): no figure, and the footer's general note.
+    expect(panel.querySelector("[data-transfer-charge]")).toBeNull();
     expect(screen.getByText(/charged to your selected billing account/)).toBeInTheDocument();
 
     await userEvent.click(within(panel).getByRole("button", { name: "Change" }));
@@ -428,6 +428,99 @@ describe("SubscriptionRequestsScreen", () => {
         body: { transfer: "t-1", accept: true, billing_group_id: "acc-kowloon" },
       },
     ]);
+  });
+
+  it("07-D names the charge and when (the owner, 2026-12-15), re-read for the ticks and the account", async () => {
+    const asked: string[] = [];
+    fetchMock.mockImplementation(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/api/me/subscriptions/transfers")
+        return reply(200, { transfers: [INCOMING_REQUEST] });
+      if (url.pathname === "/api/me/billing/accounts") return reply(200, RECIPIENT_ACCOUNTS);
+      if (/^\/api\/me\/subscriptions\/transfers\/[^/]+\/company$/.test(url.pathname))
+        return reply(200, SUMMARY_FIXTURES.M24);
+      if (url.pathname === "/api/me/subscriptions/transfers/t-1/quote") {
+        asked.push(url.search);
+        return reply(200, {
+          quote: {
+            amount: 18065,
+            currency: "HKD",
+            covers_from: "2027-01-09T00:00:00Z",
+            covers_to: "2027-01-23T00:00:00Z",
+            period_start: "2026-12-23T00:00:00Z",
+            period_end: "2027-01-23T00:00:00Z",
+            anchor_at: "2026-11-23T00:00:00Z",
+            anchor_is_new: false,
+            charge_when: "renewal",
+            charge_on: "2026-12-23T00:00:00Z",
+          },
+        });
+      }
+      return reply(404, { error: "not_found" });
+    });
+    render(<SubscriptionRequestsScreen today={TODAY} />);
+    const review = await screen.findByRole("region", { name: "Transfer request" });
+    const panel = within(review).getByRole("region", { name: "Subscription Summary" });
+    // (testing-library folds the money's non-breaking space into a plain one)
+    expect(
+      await within(panel).findByText(
+        "No charge today. On 23 Dec 2026, your renewal adds New Company Limited for 9 Jan 2027 – 23 Jan 2027: HKD 180.65. From 23 Jan 2027, it is billed with your other entities.",
+      ),
+    ).toBeInTheDocument();
+    // The footer's general note gives way to the line that says it exactly.
+    expect(screen.queryByText(/charged to your selected billing account/)).toBeNull();
+    expect(asked.at(-1)).toBe("?codes=PAYMENT_REQUEST%2CPETTY_CASH&billing_group_id=acc-harbour");
+
+    // Unticking a module re-prices what is kept.
+    await userEvent.click(within(review).getByRole("checkbox", { name: "Take on Petty Cash" }));
+    await waitFor(() =>
+      expect(asked.at(-1)).toBe("?codes=PAYMENT_REQUEST&billing_group_id=acc-harbour"),
+    );
+
+    // Another account is another billing date: re-priced against it.
+    await userEvent.click(within(panel).getByRole("button", { name: "Change" }));
+    const accounts = screen.getByRole("region", { name: "Billing Accounts" });
+    await userEvent.click(within(accounts).getByRole("radio", { name: /Kowloon Supplies/ }));
+    await userEvent.click(within(accounts).getByRole("button", { name: "Confirm" }));
+    await waitFor(() =>
+      expect(asked.at(-1)).toBe("?codes=PAYMENT_REQUEST&billing_group_id=acc-kowloon"),
+    );
+  });
+
+  it("07-D dates the charge and the expiry on the entity's calendar, not UTC", async () => {
+    serve({
+      "GET /api/me/subscriptions/transfers": {
+        transfers: [{ ...INCOMING_REQUEST, expires_at: "2026-12-20T18:00:00Z" }],
+      },
+      "GET /api/me/billing/accounts": RECIPIENT_ACCOUNTS,
+      "GET /api/me/subscriptions/transfers/t-1/company": {
+        ...SUMMARY_FIXTURES.M24,
+        timezone: "Asia/Hong_Kong",
+      },
+      "GET /api/me/subscriptions/transfers/t-1/quote": {
+        quote: {
+          amount: 18065,
+          currency: "HKD",
+          covers_from: "2027-01-08T20:00:00Z",
+          covers_to: "2027-01-22T20:00:00Z",
+          period_start: "2026-12-22T20:00:00Z",
+          period_end: "2027-01-22T20:00:00Z",
+          anchor_at: "2026-11-22T20:00:00Z",
+          anchor_is_new: false,
+          charge_when: "renewal",
+          charge_on: "2026-12-22T20:00:00Z",
+        },
+      },
+    });
+    render(<SubscriptionRequestsScreen today={TODAY} />);
+    const review = await screen.findByRole("region", { name: "Transfer request" });
+    // 20:00 UTC is already the next day in Hong Kong.
+    expect(
+      await within(review).findByText(
+        /On 23 Dec 2026, your renewal adds New Company Limited for 9 Jan 2027 – 23 Jan 2027/,
+      ),
+    ).toBeInTheDocument();
+    expect(within(review).getByText("Expires 21 Dec 2026")).toBeInTheDocument();
   });
 
   it("07-D with no billing account: Confirm stays ready and opens the account sheet, and New billing account opens the sheet over the offer", async () => {

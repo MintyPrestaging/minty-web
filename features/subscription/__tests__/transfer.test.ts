@@ -1,6 +1,6 @@
 // The transfer screens' rules (Figma section 07): minor-unit money, the paid-through day and
 // the responsibility sentence, the person a request waits on, inherited trials, the expiry chip.
-// Accepting charges nothing, so there is no money line on the recipient's side to test.
+// The recipient's charge line (the owner, 2026-12-15): how much, for which days, and when.
 
 import { describe, expect, it } from "vitest";
 
@@ -12,6 +12,7 @@ import {
 } from "@/features/subscription/__fixtures__/transfers";
 import { longDate, shortDate, utcDay } from "@/features/subscription/lib/subscriptionSummary";
 import {
+  chargeLine,
   declinedNote,
   expiresLabel,
   undatedDecline,
@@ -159,5 +160,101 @@ describe("the recipient's side", () => {
     expect(expiresLabel(INCOMING_REQUEST)).toBe(
       `Expires ${shortDate(utcDay(INCOMING_REQUEST.expires_at)!)}`,
     );
+  });
+
+  it("dates the expiry chip on the entity's calendar", () => {
+    expect(
+      expiresLabel({ ...INCOMING_REQUEST, expires_at: "2026-12-20T18:00:00Z" }, "Asia/Hong_Kong"),
+    ).toBe("Expires 21 Dec 2026");
+  });
+});
+
+describe("the recipient's charge (the owner, 2026-12-15)", () => {
+  const base = {
+    currency: "HKD",
+    period_start: "2026-12-23T00:00:00Z",
+    period_end: "2027-01-23T00:00:00Z",
+    anchor_at: "2026-11-23T00:00:00Z",
+    anchor_is_new: false,
+  };
+
+  it("on the renewal: nothing today, the line on the next renewal (the 14 Dec test)", () => {
+    expect(
+      chargeLine(
+        {
+          ...base,
+          amount: 18065,
+          covers_from: "2027-01-09T00:00:00Z",
+          covers_to: "2027-01-23T00:00:00Z",
+          charge_when: "renewal",
+          charge_on: "2026-12-23T00:00:00Z",
+        },
+        "M44",
+      ),
+    ).toBe(
+      "No charge today. On 23 Dec 2026, your renewal adds M44 for 9 Jan 2027 – 23 Jan 2027: HKD\u00a0180.65. From 23 Jan 2027, it is billed with your other entities.",
+    );
+  });
+
+  it("now: charged on Confirm, to the next billing date", () => {
+    expect(
+      chargeLine(
+        {
+          ...base,
+          amount: 2667,
+          covers_from: "2026-12-18T00:00:00Z",
+          covers_to: "2026-12-20T00:00:00Z",
+          charge_when: "now",
+          charge_on: "2026-12-14T09:00:00Z",
+        },
+        "M44",
+      ),
+    ).toBe(
+      "You'll be charged HKD\u00a026.67 now for 18 Dec 2026 – 20 Dec 2026. From 20 Dec 2026, it is billed with your other entities.",
+    );
+  });
+
+  it("no billing date yet: charged on the paid-up date, then monthly", () => {
+    expect(
+      chargeLine(
+        {
+          ...base,
+          amount: 40000,
+          covers_from: "2027-01-09T00:00:00Z",
+          covers_to: "2027-02-09T00:00:00Z",
+          charge_when: "paid_through",
+          charge_on: "2027-01-09T00:00:00Z",
+          anchor_is_new: true,
+        },
+        "M44",
+      ),
+    ).toBe(
+      "No charge today. On 9 Jan 2027, you'll be charged HKD\u00a0400 for 9 Jan 2027 – 9 Feb 2027. From 9 Feb 2027, it renews monthly.",
+    );
+  });
+
+  it("dates the line on the entity's own calendar, not UTC", () => {
+    // 20:00 UTC on the 8th / 22nd is already the 9th / 23rd in Hong Kong.
+    expect(
+      chargeLine(
+        {
+          ...base,
+          amount: 18065,
+          covers_from: "2027-01-08T20:00:00Z",
+          covers_to: "2027-01-22T20:00:00Z",
+          charge_when: "renewal",
+          charge_on: "2026-12-22T20:00:00Z",
+        },
+        "M44",
+        "Asia/Hong_Kong",
+      ),
+    ).toBe(
+      "No charge today. On 23 Dec 2026, your renewal adds M44 for 9 Jan 2027 – 23 Jan 2027: HKD\u00a0180.65. From 23 Jan 2027, it is billed with your other entities.",
+    );
+  });
+
+  it("says nothing without a quote, or from an API that does not say when", () => {
+    expect(chargeLine(null, "M44")).toBeNull();
+    expect(chargeLine({ ...INCOMING_REQUEST.quote!, charge_when: undefined }, "M44")).toBeNull();
   });
 });

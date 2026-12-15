@@ -1309,15 +1309,25 @@ payer's money does not cover, and the subscription moves.
   - **Decline exists.** The design draws no way to refuse a request; the API has one
     (`accept: false`) and a request the person cannot take (blockers) would otherwise sit
     forever, so _Decline_ sits under _Confirm Subscription Transfer_.
-  - **A handover takes no money, and 07-D says nothing about money** (2026-09-24). The window
-    being bought starts when the outgoing payer's money runs out — normally weeks away — so the
-    API charges nothing at accept: it parks the charge on `subscription_transfer.collect_at` and
-    the daily `collect-transfers` job takes it on that day. The "You'll be charged … today" line
-    is GONE, with `acceptCharge` and `NOTHING_TO_PAY_TODAY`; a version naming the collection date
-    instead was built and then dropped by the user. What the panel still carries is the note
-    under it — "charged to your selected billing account from the date that transfer is
-    completed" — and the inherited-trial lines, which are a different disclosure: they commit the
-    recipient to a charge at a date of their own. `quote` is still on the API's rows, unread.
+  - **07-D names the charge and when** (the owner, 2026-12-15; replaces 2026-09-24's "07-D says
+    nothing about money"). The days are always those after the outgoing payer's money runs out
+    (PT), to the end of the recipient's period containing it; what the API's rule
+    (`transfers.charge_timing`) decides is WHEN: PT before the recipient's next billing date →
+    charged on Confirm ("You'll be charged HKD 26.67 now for 18 Dec 2026 – 20 Dec 2026. From 20 Dec
+    2026, it is billed with your other entities."); PT on or after it → nothing now, the next
+    renewal carries it ("No charge today. On 23 Dec 2026, your renewal adds M44 for 9 Jan 2027 –
+    23 Jan 2027: HKD 180.65. …"); no billing date yet → charged on PT, renewing monthly from the
+    period's end. `chargeLine` (lib/transfer.ts) words it in a grey box above Confirm
+    (`data-transfer-charge`), from `GET /api/me/subscriptions/transfers/{id}/quote?codes=…&billing_group_id=…`
+    (`getTransferQuote`), re-read whenever the ticks or the account change (`useSubscriptionRequests`,
+    keyed so a quote for an earlier choice is never shown). While it is read, or when nothing
+    ticked is charged for (or the read fails), no line is drawn and the footer keeps its general
+    note ("charged to your selected billing account from the date that transfer is completed");
+    with a line, that note is not drawn. Never for a company whose billing nobody has confirmed.
+    Its days - and the declined note's paid-up date and the expiry chip - are on the ENTITY's
+    calendar (`zonedDay` with `ReviewedRequest.zone`, the offered company page's `timezone`;
+    UTC until that is read): 20:00 UTC on 22 Dec is 23 Dec in Hong Kong.
+    The inherited-trial lines stay gone.
   - **A person with no billing account can be offered a company.** Being asked is not being
     charged, so the API's offer-time card refusal is gone (2026-09-24); the requirement lives at
     the accept, where the money is. 07-D says so rather than leaving it to a refused POST —

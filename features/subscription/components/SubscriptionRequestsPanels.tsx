@@ -21,7 +21,7 @@ import {
   MULTI_BILLING_ACCOUNTS,
   NEW_BILLING_ACCOUNT,
 } from "@/features/subscription/lib/billingAccounts";
-import { utcDay, type SummaryView } from "@/features/subscription/lib/subscriptionSummary";
+import { zonedDay, type SummaryView } from "@/features/subscription/lib/subscriptionSummary";
 import {
   ADD_BILLING_ACCOUNT,
   BILLING_ACCOUNT_LABEL,
@@ -36,6 +36,7 @@ import {
   JOINS_AS_ADMIN_NOTE,
   TRANSFER_CHARGE_NOTE,
   UNCONFIRMED_NOTE,
+  chargeLine,
   expiresLabel,
 } from "@/features/subscription/lib/transfer";
 
@@ -172,11 +173,17 @@ export function IncomingRequestReview({
   const declinedModules = (view?.modules ?? [])
     .filter((m) => offered.includes(m.code) && !taking.includes(m.code))
     .map((m) => ({ name: m.name, trialing: m.view.state === "trialing" }));
-  const paidUntil = utcDay(row.quote?.covers_from);
+  // This screen is about ONE entity, so its dates are on that entity's calendar (the owner's
+  // rule, 2026-11-04) - the zone its module page is read on. Until that is read: UTC.
+  const zone = reviewed.zone;
+  const paidUntil = zonedDay(row.quote?.covers_from, zone);
   // MUST NOT HAPPEN: a paid module is being declined and the API has not said when the
   // company is paid up to. Held rather than worded around - see `undatedDecline`.
   const undated = undatedDecline(declinedModules, paidUntil);
-  const expires = expiresLabel(row);
+  const expires = expiresLabel(row, zone);
+  // What accepting charges and when (the owner, 2026-12-15) - never for a company whose billing
+  // nobody has confirmed, where nothing is charged.
+  const charge = unconfirmed ? null : chargeLine(reviewed.quote, row.entity_name, zone);
   return (
     <section aria-label="Transfer request" className="flex flex-col gap-8">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -336,11 +343,16 @@ export function IncomingRequestReview({
             </p>
           )}
 
-          {/* NO DETAIL SECTION. The grey box under the price held two things and both have
-              gone: the money line (a handover takes nothing at accept) and the inherited-
-              trial lines. What accepting means is the plan and the price above it, and the
-              note below - "charged to your selected billing account from the date that
-              transfer is completed". */}
+          {/* THE CHARGE, said before Confirm (the owner, 2026-12-15): how much, for which days,
+              and when - now, or on their next renewal. The inherited-trial lines stay gone. */}
+          {charge && (
+            <p
+              data-transfer-charge
+              className="rounded-lg border border-border-default bg-surface-sunk px-3.5 py-2.5 text-[15px] leading-relaxed text-text-primary"
+            >
+              {charge}
+            </p>
+          )}
 
           {blocked && (
             <div
@@ -392,7 +404,7 @@ export function IncomingRequestReview({
 
       <p className="text-[15px] leading-relaxed text-text-secondary">
         {row.joins_as_admin && <>{JOINS_AS_ADMIN_NOTE} </>}
-        {unconfirmed ? UNCONFIRMED_NOTE : TRANSFER_CHARGE_NOTE}
+        {unconfirmed ? UNCONFIRMED_NOTE : charge ? null : TRANSFER_CHARGE_NOTE}
       </p>
     </section>
   );

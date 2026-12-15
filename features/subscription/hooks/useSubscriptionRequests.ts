@@ -23,10 +23,9 @@
  * The only screen in the portal about companies the viewer does NOT pay for, and the one a
  * person can arrive at with no subscriptions at all - so it has to make sense cold (07-F). The
  * modules come with the transfer as they are (the API moves the company's billing whole), so
- * the cards are drawn, not ticked. ACCEPTING TAKES NO PAYMENT - the API charges nothing for days
- * that have not started and parks the charge until they do - so the screen names no figure and no
- * date. What it still discloses is the TRIALS being inherited, which commit the recipient to a
- * charge at a date of their own.
+ * the cards are drawn, not ticked. THE CHARGE IS NAMED (the owner, 2026-12-15): the amount, the
+ * days and when - on Confirm, or on the recipient's next renewal - read from the API for the
+ * modules ticked and the account chosen (`getTransferQuote`), and re-read when either changes.
  *
  * Landings: accept → the list with the company's row landing on 07-M ("Subscription Transfer
  * Completed"); decline → the screen read again (07-F when nothing else waits). `fixture`:
@@ -43,6 +42,7 @@ import type { ModulePage } from "@/features/subscription/api/moduleSettings";
 import {
   fetchBillingAccounts,
   getOfferedCompany,
+  getTransferQuote,
   listIncomingTransfers,
   respondToTransfer,
   type BillingAccount,
@@ -50,6 +50,7 @@ import {
   type EntityPaymentMethod,
   type IncomingTransfer,
   type SavedPaymentMethod,
+  type TransferQuote,
 } from "@/features/subscription/api/payerPortal";
 import type { OpenedAccount } from "@/features/subscription/hooks/useCardForm";
 import {
@@ -98,6 +99,16 @@ export type ReviewedRequest = {
   /** 07-D: the modules this handover is offering, and which of them are being taken on. */
   offered: string[];
   taking: string[];
+  /**
+   * What accepting charges and when, for these ticks and this account (`chargeLine` words it);
+   * null while it is read, or when nothing ticked is charged for.
+   */
+  quote: TransferQuote | null;
+  /**
+   * The entity's time zone (`ModulePage.timezone`): this screen is about one entity, so its
+   * dates are on that entity's calendar (the owner's rule, 2026-11-04). Null until read - UTC.
+   */
+  zone: string | null;
 };
 
 export type UseSubscriptionRequestsResult = {
@@ -180,6 +191,11 @@ async function loadCompany(
   return { page, accounts };
 }
 
+/** Which choice a quote was priced for: the request, the modules ticked, the account. */
+function chargeKey(rowId: string, taking: string[], accountId: string | null): string {
+  return `${rowId}|${[...taking].sort().join(",")}|${accountId ?? ""}`;
+}
+
 /** The account's charged card as the summary's wallet - "the card this company is billed to". */
 function walletOf(account: BillingAccount | null, entityId: string): EntityPaymentMethod {
   return {
@@ -221,6 +237,9 @@ export function useSubscriptionRequests({
     codes: [],
   });
   const [accountId, setAccountId] = useState<string | null>(null);
+  // The quote for one (request, ticks, account) - `key` says which, so a quote read for an
+  // earlier choice is never shown against a later one.
+  const [charge, setCharge] = useState<{ key: string; quote: TransferQuote | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -306,6 +325,9 @@ export function useSubscriptionRequests({
     // ones would decline it without anybody saying so.
     const offered = (view?.modules ?? []).filter((m) => m.tick !== "start_trial");
     const taking = offered.map((m) => m.code).filter((code) => !out.includes(code));
+    const key = chargeKey(row.id, taking, account?.id ?? null);
+    // Fixtures read no API: the row's own quote stands in.
+    const quote = fixture ? (row.quote ?? null) : charge?.key === key ? charge.quote : null;
     return {
       row,
       view,
@@ -318,8 +340,43 @@ export function useSubscriptionRequests({
       card: shown?.card ?? null,
       offered: offered.map((m) => m.code),
       taking,
+      quote,
+      zone: c?.page?.timezone ?? null,
     };
-  }, [row, company, accountId, fixtureToday, today, declined]);
+  }, [row, company, accountId, fixtureToday, today, declined, charge, fixture]);
+
+  // The charge for what is ticked and the account chosen, re-read when either changes. Only
+  // once the company has been read (the ticks come from its modules), and never for a company
+  // whose billing nobody has confirmed - nothing is charged then.
+  const quoteRowId = reviewed?.row.id ?? null;
+  const quoteTaking = reviewed?.taking ?? [];
+  const quoteAccount = reviewed?.accountId ?? null;
+  const quoteKey = quoteRowId ? chargeKey(quoteRowId, quoteTaking, quoteAccount) : null;
+  const quoteWanted =
+    !fixture &&
+    quoteRowId !== null &&
+    reviewed?.viewStatus === "ready" &&
+    reviewed.row.billing_confirmed !== false &&
+    quoteTaking.length > 0;
+  useEffect(() => {
+    if (!quoteWanted || !quoteRowId || !quoteKey) return;
+    const controller = new AbortController();
+    const codes = quoteKey.split("|")[1].split(",").filter(Boolean);
+    (async () => {
+      try {
+        const quote = await getTransferQuote(
+          quoteRowId,
+          { codes, billingGroupId: quoteAccount },
+          controller.signal,
+        );
+        if (!controller.signal.aborted) setCharge({ key: quoteKey, quote });
+      } catch {
+        // No figure rather than a wrong one: the line is simply not drawn.
+        if (!controller.signal.aborted) setCharge({ key: quoteKey, quote: null });
+      }
+    })();
+    return () => controller.abort();
+  }, [quoteWanted, quoteKey, quoteRowId, quoteAccount]);
 
   /**
    * Tick or untick one module on 07-D.

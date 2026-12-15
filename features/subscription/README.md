@@ -96,7 +96,8 @@ section 07): the payer's `routes/TransferSubscription` - `hooks/useTransferSubsc
 waiting withdrawn) - and the recipient's `routes/SubscriptionRequests` -
 `hooks/useSubscriptionRequests`, `components/SubscriptionRequestsPanels` (the request under
 review with the company's cards, the billing account picked or opened in place - 2026-10-01,
-it was a loose card - Confirm Subscription Transfer landing on the list's row) - over `lib/transfer` (both sides' rules,
+it was a loose card - Confirm Subscription Transfer landing on the list's row; the charge and when,
+re-quoted for the ticks and the account - `chargeLine`, 2026-12-15) - over `lib/transfer` (both sides' rules,
 minor-unit money) and `__fixtures__/transfers.ts`; `components/TransferOutcomeDialog` tells how
 a handover ended (§14). Step 4c (2026-09-23): the billing area from Figma section 08 - `routes/SubscriptionOverview`
 (the portal's landing at `/subscription`, so the Manage Subscriptions list is
