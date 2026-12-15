@@ -228,8 +228,25 @@ describe("SubscriptionSummaryRow", () => {
     );
   });
 
-  it("M45: current and future blocks, the singles' sum struck, the survivor 'only'", () => {
+  // The user, 2026-12-15: a cancellation pending and nothing ticked - one amount, what stays.
+  it("M45: nothing ticked - one block, the survivor 'only' at its price, no future", () => {
     show("M45");
+    const p = panel();
+    expect(within(p).getByText(/Current Subscription/)).toBeInTheDocument();
+    expect(lineOf(within(p).getByText("Petty Cash"))).toHaveTextContent(/^Petty Cash$/);
+    expect(within(p).queryByText("only")).not.toBeInTheDocument();
+    expect(within(p).getByText("HKD 280")).toBeInTheDocument();
+    expect(within(p).queryByText("HKD 400")).not.toBeInTheDocument();
+    expect(within(p).queryByText("HKD 560")).not.toBeInTheDocument();
+    expect(within(p).queryByText("(Cancellation in progress)")).not.toBeInTheDocument();
+    expect(within(p).queryByText(/Future Subscription/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", { name: "Payment Request subscription" }),
+    ).not.toBeChecked();
+  });
+
+  it("M45 with a tick pending: current and future blocks, the singles' sum struck, the survivor 'only'", () => {
+    show("M45", WALLET, { PAYMENT_REQUEST: true });
     const p = panel();
     expect(within(p).getByText(/Current Subscription/)).toBeInTheDocument();
     expect(lineOf(within(p).getByText("(Active)"))).toHaveTextContent(/^Petty Cash\s*\(Active\)$/);
@@ -237,14 +254,12 @@ describe("SubscriptionSummaryRow", () => {
       /^Payment Request\s*\(Cancellation in progress\)$/,
     );
     expect(within(p).getByText("HKD 560")).toBeInTheDocument();
-    expect(within(p).getByText("HKD 400")).toBeInTheDocument();
     expect(within(p).getByText(/Future Subscription/)).toBeInTheDocument();
-    expect(lineOf(within(p).getByText("only"))).toHaveTextContent(/^Petty Cash\s*only$/);
-    expect(within(p).getByText("HKD 280")).toBeInTheDocument();
+    // Payment Request ticked back: both modules stay, so the future is the bundle.
+    expect(lineOf(within(p).getByText("Super Minty"))).toHaveTextContent(/^Super Minty$/);
+    expect(within(p).getAllByText("HKD 400")).toHaveLength(2);
     expect(within(p).queryByText("No pending changes")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("checkbox", { name: "Payment Request subscription" }),
-    ).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Payment Request subscription" })).toBeChecked();
   });
 
   it("M61: suspended - unticked, reactivate on press", async () => {

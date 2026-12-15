@@ -588,11 +588,20 @@ test.describe("manage subscriptions", () => {
     await expect(
       row.getByRole("checkbox", { name: "Payment Request subscription" }),
     ).not.toBeChecked();
-    await expect(panel.getByText("(Cancellation in progress)")).toBeVisible();
-    await expect(panel.getByText("HKD 400")).toBeVisible();
-    await expect(panel.getByText("Future Subscription")).toBeVisible();
+    // Nothing ticked: one amount, what stays (the user, 2026-12-15).
+    await expect(panel.getByText("Petty Cash", { exact: true })).toBeVisible();
+    await expect(panel.getByText("only")).toHaveCount(0);
     await expect(panel.getByText("HKD 280")).toBeVisible();
+    await expect(panel.getByText("Future Subscription")).toHaveCount(0);
+    await expect(panel.getByText("(Cancellation in progress)")).toHaveCount(0);
     await expect(row.getByText(/was originally created/)).toBeVisible();
+    // A tick pending brings the two amounts back: today's, then the future.
+    await row.getByRole("checkbox", { name: "Payment Request subscription" }).click();
+    await expect(panel.getByText("(Cancellation in progress)")).toBeVisible();
+    await expect(panel.getByText("HKD 560")).toBeVisible();
+    await expect(panel.getByText("Future Subscription")).toBeVisible();
+    await row.getByRole("checkbox", { name: "Payment Request subscription" }).click();
+    await expect(panel.getByText("Future Subscription")).toHaveCount(0);
     // One open at a time: opening another closes this one.
     await body(page).getByRole("button", { name: "Open Mino Market Limited" }).click();
     await expect(body(page).locator("li[data-open]")).toHaveAttribute(
@@ -813,7 +822,7 @@ test.describe("manage subscriptions", () => {
     // Nothing is ticked after (Payment Request winds down): Cancel Subscription?, in red; Go
     // back keeps the tick, then confirm for real.
     const ask = page.getByRole("dialog", { name: "Cancel Subscription?" });
-    await expect(ask).toContainText("No modules are selected.");
+    await expect(ask).toContainText("Super Minty will be removed.");
     await ask.getByRole("button", { name: "Go back" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(mino.getByRole("checkbox", { name: "Petty Cash subscription" })).not.toBeChecked();

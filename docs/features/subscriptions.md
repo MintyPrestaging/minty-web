@@ -754,8 +754,14 @@ design's rules live (`buildSummaryView(page, entity, wallet, today, pending)`, `
   Cash active + Payment Request's trial confirmed → HKD 400, the bundle, with the singles' HKD 560
   struck; whenever that confirmed set is the bundle its one line reads **Super Minty** (the bundle's name, not the two modules) — and says "Above charge applicable after trial period." under it (`TRIAL_CHARGE_AFTER`);
   "Future Subscription" appears only while a tick is pending, as the amount it would be updated
-  to (a confirmed trial unticked: HKD 280 confirmed now, "No modules selected" after). With a
-  cancellation pending too, the panel keeps today's price and the Future card as above.
+  to (a confirmed trial unticked: HKD 280 confirmed now, "No modules selected" after).
+  **A cancellation pending and nothing ticked** (the user, 2026-12-15: "no need for 2 amounts"):
+  one grey "Current Subscription" block naming what stays - "Petty Cash" (no "only" tag: the
+  user, 2026-12-15), the bundle, or "No modules selected" - at what it will cost (HKD 280 for M45, nothing
+  struck), with "Above charge applicable after trial period." when a confirmed trial is among
+  what stays (N52b); no Future card. The two amounts - today's ("(Active)" / "(Cancellation in
+  progress)", the singles' sum struck) and the white Future card - appear only once a tick is
+  pending. The cards above still say "Cancellation pending / Ends in N days".
   **A tag sits BESIDE its module's name**, on the name's baseline in small grey type — "Petty
   Cash (Active)", "Payment Request only" (the user, 2026-09-28, reversing an earlier
   "under the name") — and wraps to the next line only when the column cannot hold both

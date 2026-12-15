@@ -527,45 +527,66 @@ export function buildSummaryView(
     // Nothing confirmed and nothing cancelling: the same block as nothing ticked (the user,
     // 2026-12-14: "use this consistently") - the future and Confirm still follow under it.
     const nothingConfirmed = committed.length === 0 && cancelling.length === 0;
-    panel = {
-      kind: "changing",
-      current: nothingConfirmed
-        ? {
-            heading: SELECTED_PLAN,
-            lines: [{ name: NO_MODULE, tone: "none", tag: null }],
-            price: money(0),
-            struck: null,
-            note: null,
-            status: NO_ACTIVE_SUBSCRIPTION,
-            greyed: true,
-          }
-        : {
+    // A cancellation pending and nothing ticked (the user, 2026-12-15: "no need for 2 amounts";
+    // they show only once a tick is pending): one block - what stays, at what it will cost.
+    const cancellingAtRest = cancelling.length > 0 && changedCards.length === 0;
+    panel = cancellingAtRest
+      ? {
+          kind: "changing",
+          current: {
             heading: "Current Subscription",
-            lines:
-              currentLines.length > 0
-                ? currentLines
-                : [{ name: NO_MODULE, tone: "none", tag: null }],
-            price: money(current.price),
-            struck: current.struck !== null ? money(current.struck) : null,
-            note: currentNote,
-            status: null,
-            greyed: true,
-          },
-      future: showFuture
-        ? {
-            heading: "Future Subscription",
+            // No "only" tag here (the user, 2026-12-15); the Future card keeps it.
             lines:
               futureLines.length > 0
-                ? futureLines
+                ? futureLines.map((l) => ({ ...l, tag: null }))
                 : [{ name: NO_MODULES, tone: "none", tag: null }],
             price: money(futurePrice.price),
             struck: null,
-            note: null,
+            note: converting.length > 0 ? TRIAL_CHARGE_AFTER : null,
             status: null,
-            greyed: false,
-          }
-        : null,
-    };
+            greyed: true,
+          },
+          future: null,
+        }
+      : {
+          kind: "changing",
+          current: nothingConfirmed
+            ? {
+                heading: SELECTED_PLAN,
+                lines: [{ name: NO_MODULE, tone: "none", tag: null }],
+                price: money(0),
+                struck: null,
+                note: null,
+                status: NO_ACTIVE_SUBSCRIPTION,
+                greyed: true,
+              }
+            : {
+                heading: "Current Subscription",
+                lines:
+                  currentLines.length > 0
+                    ? currentLines
+                    : [{ name: NO_MODULE, tone: "none", tag: null }],
+                price: money(current.price),
+                struck: current.struck !== null ? money(current.struck) : null,
+                note: currentNote,
+                status: null,
+                greyed: true,
+              },
+          future: showFuture
+            ? {
+                heading: "Future Subscription",
+                lines:
+                  futureLines.length > 0
+                    ? futureLines
+                    : [{ name: NO_MODULES, tone: "none", tag: null }],
+                price: money(futurePrice.price),
+                struck: null,
+                note: null,
+                status: null,
+                greyed: false,
+              }
+            : null,
+        };
   }
 
   const nominated: SavedPaymentMethod | undefined = wallet?.nominated_id

@@ -218,44 +218,34 @@ describe("the panel", () => {
     });
   });
 
-  it("M45: one active, one cancelling - current (the bundle, singles struck) then the survivor only", () => {
+  // The user, 2026-12-15: a cancellation pending, nothing ticked - one amount, what stays. The
+  // two blocks (today's price, then the future) wait for a tick.
+  it("M45: one active, one cancelling - one block, the survivor only at its price, no future", () => {
     const p = view("M45").panel;
     expect(p.kind).toBe("changing");
     if (p.kind !== "changing") return;
     expect(p.current).toMatchObject({
       heading: "Current Subscription",
-      lines: [
-        { name: "Petty Cash", tone: "petty", tag: "(Active)" },
-        { name: "Payment Request", tone: "payment", tag: "(Cancellation in progress)" },
-      ],
-      price: "HKD\u00a0400",
-      struck: "HKD\u00a0560",
-      note: null,
-      greyed: true,
-    });
-    expect(p.future).toMatchObject({
-      heading: "Future Subscription",
-      lines: [{ name: "Petty Cash", tone: "petty", tag: "only" }],
+      lines: [{ name: "Petty Cash", tone: "petty", tag: null }],
       price: "HKD\u00a0280",
       struck: null,
-      greyed: false,
+      note: null,
+      status: null,
+      greyed: true,
     });
-    // No "Until" / "From" date under either heading (the user, 2026-12-12: they confused).
+    expect(p.future).toBeNull();
+    // No "Until" / "From" date under the heading (the user, 2026-12-12: they confused).
     expect(p.current).not.toHaveProperty("dateLine");
-    expect(p.future).not.toHaveProperty("dateLine");
   });
 
-  it("M51: cancelling the only module leaves an empty future", () => {
+  it("M51: cancelling the only module - one block, no modules, HKD 0, no future", () => {
     const p = view("M51").panel;
     expect(p.kind).toBe("changing");
     if (p.kind !== "changing") return;
-    expect(p.current.lines).toEqual([
-      { name: "Petty Cash", tone: "petty", tag: "(Cancellation in progress)" },
-    ]);
-    expect(p.current.price).toBe("HKD\u00a0280");
+    expect(p.current.lines).toEqual([{ name: NO_MODULES, tone: "none", tag: null }]);
+    expect(p.current.price).toBe("HKD\u00a00");
     expect(p.current.struck).toBeNull();
-    expect(p.future?.lines).toEqual([{ name: NO_MODULES, tone: "none", tag: null }]);
-    expect(p.future?.price).toBe("HKD\u00a00");
+    expect(p.future).toBeNull();
   });
 
   // The user, 2026-12-14: a confirmed trial is part of the subscription already. "Current
@@ -323,16 +313,19 @@ describe("the panel", () => {
     });
   });
 
-  it("a confirmed trial beside a cancellation keeps today's price, the trial note and the future", () => {
+  it("N52b: a confirmed trial beside a cancellation - one block, the trial only, charged after the trial", () => {
     const base = SUMMARY_FIXTURES.N42b;
     const both: ModulePage = { ...base, cards: [SUMMARY_FIXTURES.M51.cards[0], base.cards[1]] };
     const p = view("N42b", both).panel;
     if (p.kind !== "changing") throw new Error(p.kind);
-    expect(p.current).toMatchObject({ price: "HKD\u00a0280", note: TRIAL_CHARGE_AFTER });
-    expect(p.future).toMatchObject({
-      lines: [{ name: "Payment Request", tag: "only" }],
+    expect(p.current).toMatchObject({
+      heading: "Current Subscription",
+      lines: [{ name: "Payment Request", tone: "payment", tag: null }],
       price: "HKD\u00a0280",
+      struck: null,
+      note: TRIAL_CHARGE_AFTER,
     });
+    expect(p.future).toBeNull();
   });
 
   it("M61: a suspended module is not billable", () => {
@@ -503,6 +496,26 @@ describe("dated on the company's calendar", () => {
 describe("a tick pending (05·B)", () => {
   const withTicks = (frame: SummaryFrame, pending: PendingTicks) =>
     buildSummaryView(SUMMARY_FIXTURES[frame], ENTITY, WALLET, TODAY, pending);
+
+  // The user, 2026-12-15: the two amounts come back once a tick is pending.
+  it("M45 with Petty Cash unticked - today's two lines and price, then the future", () => {
+    const p = withTicks("M45", { PETTY_CASH: false }).panel;
+    if (p.kind !== "changing") throw new Error(p.kind);
+    expect(p.current).toMatchObject({
+      heading: "Current Subscription",
+      lines: [
+        { name: "Petty Cash", tone: "petty", tag: "(Active)" },
+        { name: "Payment Request", tone: "payment", tag: "(Cancellation in progress)" },
+      ],
+      price: "HKD\u00a0400",
+      struck: "HKD\u00a0560",
+    });
+    expect(p.future).toMatchObject({
+      heading: "Future Subscription",
+      lines: [{ name: NO_MODULES, tone: "none", tag: null }],
+      price: "HKD\u00a00",
+    });
+  });
 
   it("V44: unticking an active module - Removing, the bundle now, the survivor only, confirm = cancel", () => {
     const v = withTicks("M44", { PETTY_CASH: false });
