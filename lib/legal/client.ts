@@ -39,6 +39,10 @@ export async function fetchLegalDocument(
 ): Promise<LegalDocumentBody> {
   const response = await fetch(LEGAL_PATHS.api(kind, version), {
     headers: { Accept: "application/json" },
+    // Always ask the server (a 304 when nothing changed): the route marks a named version
+    // immutable, and terms/2026-11-28 was re-pinned in place on 2026-12-08 - a browser holding
+    // the earlier copy failed the gate's fingerprint check on every try (2026-12-16).
+    cache: "no-cache",
     signal,
   });
   if (!response.ok) {

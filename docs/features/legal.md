@@ -70,6 +70,12 @@ fingerprints with the documents it just read. A mismatch, or a version the packa
 means the two are deployed out of step: it logs loudly and **fails closed** (since 2026-12-02) —
 "We can't check your terms just now", with Try again and Sign out.
 
+The JSON route marks a named version `immutable` for a year, so `lib/legal/client.ts` reads it
+with `cache: "no-cache"`: the browser always asks (a 304 when nothing changed). Without it a browser
+that read `terms/2026-11-28` before its in-place re-pin (2026-12-08) kept the old text and failed
+the fingerprint check on every Try again (2026-12-16). A served version is still never edited in
+place: a change is a new version.
+
 Accepting posts each owed document's version and `sha256`. The hash is a **canary**, never what
 accounts-api stores: it compares it to its own manifest and refuses a mismatch (409), so a stale
 bundle cannot file a consent row against wording nobody saw.
@@ -89,7 +95,8 @@ two tables must be changed together.** What catches a divergence, earliest first
 
 ## Tests
 
-`lib/legal/__tests__/serverOnly.test.ts`, `app/api/legal/[kind]/[version]/route.test.ts` (the JSON
+`lib/legal/__tests__/serverOnly.test.ts`, `lib/legal/__tests__/client.test.ts` (the read asks the
+server every time, rejects a 404 or an unreadable answer), `app/api/legal/[kind]/[version]/route.test.ts` (the JSON
 route serves every kind by name and as `current`, and 404s anything else),
 `components/ui/__tests__/TermsGate.test.tsx` (the reads, the hash pre-check, failing closed, the
 Terms and Privacy as new-tab links to the Legal centre that never tick, the Beta Transition Terms in
