@@ -29,6 +29,14 @@ import { _resetHandoffForTests } from "@/lib/handoff";
 import type { DocumentKind, LegalDocumentBody } from "@minty/shared/legal";
 import { LEGAL_PATHS } from "@/lib/legal/paths";
 import { _resetTermsForTests, type OwedTerms, type TermsDocument } from "@/lib/terms";
+import "@/components/ui/sidebarHost";
+import { _setViewerLoaderForTests, useViewer } from "@minty/shared/viewer";
+
+/** What the Talk to Minty cat and the header badge wait for: the person, or nobody yet. */
+function ViewerProbe() {
+  const viewer = useViewer();
+  return <p data-testid="viewer">{viewer ? viewer.name : "nobody"}</p>;
+}
 
 const TOKEN = "h.eyJ1c2VyX2lkIjoidTEifQ.s";
 const fetchMock = vi.fn<typeof fetch>();
@@ -444,5 +452,51 @@ describe("TermsGate", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Olive Shop")).toBeNull();
     expect(navigate).not.toHaveBeenCalled(); // the page, not a hand-off
+  });
+
+  it("accepting reads the person again: the cat and the badge show with no reload (the user, 2026-12-16)", async () => {
+    // Before the acceptance accounts-api refuses /api/me/profile for the Terms, so the person
+    // (useViewer - what the Talk to Minty cat and the header badge wait for) is read as nobody
+    // for this token. The first visit showed no cat until a refresh.
+    _setViewerLoaderForTests(null);
+    let accepted = false;
+    fetchMock.mockImplementation((input) => {
+      const url = String(input);
+      const json = (body: unknown, status = 200) =>
+        Promise.resolve(
+          new Response(JSON.stringify(body), {
+            status,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      if (url.includes("/api/me/terms/accept")) {
+        accepted = true;
+        return json({ ok: true });
+      }
+      if (url.includes("/api/me/terms"))
+        return json(accepted ? { ...OWED, owed: false, documents: [] } : OWED);
+      if (url.includes("/api/me/profile"))
+        return accepted
+          ? json({ user: { name: "Olive Vine", initials: "OV", email: "olive@example.com" } })
+          : json({ code: "terms_acceptance_required" }, 403);
+      const kind = (["terms", "privacy"] as const).find((k) => url.includes(`/${k}/`));
+      if (kind) return json(text(kind));
+      return json({ error: `unexpected ${url}` }, 500);
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    render(
+      <>
+        {page()}
+        <ViewerProbe />
+      </>,
+    );
+    await screen.findByRole("heading", { name: ACCEPTANCE_COPY.updateTitle });
+    expect(screen.getByTestId("viewer").textContent).toBe("nobody");
+
+    await userEvent.click(box("Terms and Privacy"));
+    await userEvent.click(acceptButton());
+    expect(await screen.findByText("Olive Shop")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("viewer").textContent).toBe("Olive Vine"));
   });
 });

@@ -30,6 +30,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { sidebarHost } from "@/components/ui/sidebarHost";
 import { AcceptancePage } from "@/components/ui/legal/AcceptancePage";
 import { getAuth } from "@/lib/auth";
 import { isOpenPath } from "@/lib/hubPaths";
@@ -37,6 +38,7 @@ import { fetchLegalDocument } from "@/lib/legal/client";
 import type { DocumentKind, LegalDocumentBody } from "@minty/shared/legal";
 import { logOut } from "@/lib/logout";
 import { fetchTerms, termsSettled, type OwedTerms } from "@/lib/terms";
+import { primeViewer } from "@minty/shared/viewer";
 import { onTermsRefused } from "@/lib/termsRefused";
 
 type Owed = { status: OwedTerms; documents: Partial<Record<DocumentKind, LegalDocumentBody>> };
@@ -48,6 +50,23 @@ export const TERMS_CHECK_COPY = {
   retry: "Try again",
   signOut: "Sign out",
 } as const;
+
+/**
+ * Read the person again once the Terms are accepted (the user, 2026-12-16). Before it accounts-api
+ * refuses `/api/me/profile` for the Terms, so useViewer holds nobody for this token - and the
+ * Talk to Minty cat and the header badge, which wait for the person, stayed away until a reload.
+ * Decoration, like the first read: a failure says so on the console and changes nothing else.
+ */
+function readViewerAgain() {
+  sidebarHost
+    .loadViewer()
+    .then((viewer) => {
+      if (viewer) primeViewer(viewer);
+    })
+    .catch((err: unknown) => {
+      console.error("[viewer] the name and initials did not load after the Terms", err);
+    });
+}
 
 export function TermsGate({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "";
@@ -130,7 +149,10 @@ export function TermsGate({ children }: { children: ReactNode }) {
           key={owed.status.documents.map((d) => `${d.kind}/${d.version}`).join("|")}
           owed={owed.status}
           documents={owed.documents}
-          onAccepted={() => setOwed(null)}
+          onAccepted={() => {
+            setOwed(null);
+            readViewerAgain();
+          }}
           onChanged={() => setReading((n) => n + 1)}
         />
       ) : null}
