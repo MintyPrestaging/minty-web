@@ -65,6 +65,7 @@ const NEW_CONTACT = "c0000000-0000-4000-8000-000000000099";
 const MAPPING_KEYS = [
   "main_bank",
   "deposit_bank",
+  "addition_bank",
   "cashsale_account",
   "cashsale_contact",
   "owners_account",
@@ -76,6 +77,7 @@ type MappingKey = (typeof MAPPING_KEYS)[number];
 const LABELS: Record<MappingKey, string> = {
   main_bank: "Petty Cash Account",
   deposit_bank: "Deposit Bank Account",
+  addition_bank: "Cash Addition Bank Account",
   cashsale_account: "Cash Sales account code",
   cashsale_contact: "Cash Sales contact",
   owners_account: "Director Personal Account code",
@@ -95,6 +97,8 @@ const ACCOUNTS = [
 const SAVED_MAPPING: Record<MappingKey, string | null> = {
   main_bank: BANK_PC,
   deposit_bank: BANK_HSBC,
+  // cash may be added from the bank it is deposited into (2026-12-21)
+  addition_bank: BANK_HSBC,
   cashsale_account: SALES,
   cashsale_contact: WALKIN,
   owners_account: DRAWINGS,
@@ -790,6 +794,8 @@ test.describe("petty cash settings", () => {
     ["Select the Director or Responsible person who pays personally", 0, "Tess Tester"],
     ["Select account code to record Cash Discrepancy", 0, "Suspense - 990"],
     ["Select the Director or Responsible person for the cash difference", 0, "Tess Tester"],
+    // the bank cash is added from (2026-12-21); last here so the indices above stay
+    ["Select bank account that cash is added from", 0, "HSBC Current - 091"],
   ];
   const saveIn = (page: Page, title: string) =>
     card(page, title).getByRole("button", { name: "Save Changes" });
@@ -838,7 +844,7 @@ test.describe("petty cash settings", () => {
     ]) {
       await expect(mapping.getByRole("heading", { name: title, level: 4 })).toBeVisible();
     }
-    await expect(mapping.getByRole("combobox")).toHaveCount(8);
+    await expect(mapping.getByRole("combobox")).toHaveCount(9);
     for (const [sub, nth, value] of PICKERS)
       await expect(picker(page, sub, nth)).toHaveValue(value);
     await expect(picker(page, PICKERS[0][0])).toHaveAttribute("aria-required", "true");
@@ -861,7 +867,7 @@ test.describe("petty cash settings", () => {
     }
   });
 
-  test("saving the mapping: a new pick, the other bank never offered, the eight keys sent, the API's sentence", async ({
+  test("saving the mapping: a new pick, the other bank never offered, every key sent, the API's sentence", async ({
     page,
   }) => {
     const sent = await open(page, initialState({ xero: xeroState() }));
@@ -945,7 +951,7 @@ test.describe("petty cash settings", () => {
     await saveIn(page, MAPPING).click();
     const summary = mapping.getByRole("alert");
     await expect(summary).toBeFocused();
-    await expect(summary.getByRole("link")).toHaveCount(7);
+    await expect(summary.getByRole("link")).toHaveCount(8);
     await expect(
       summary.getByRole("link", { name: "Choose the Deposit Bank Account." }),
     ).toBeVisible();
@@ -962,6 +968,7 @@ test.describe("petty cash settings", () => {
     await pickFrom(page, PICKERS[4][0], /Owner Drawings/);
     await pickFrom(page, PICKERS[5][0], /Tess Tester/);
     await pickFrom(page, PICKERS[6][0], /Suspense/);
+    await pickFrom(page, PICKERS[8][0], /HSBC Current/);
     // one left: focus goes to it with its sentence, no summary
     await saveIn(page, MAPPING).click();
     await expect(mapping.getByRole("alert")).toHaveCount(0);

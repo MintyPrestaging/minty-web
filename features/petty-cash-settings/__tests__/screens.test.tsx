@@ -26,7 +26,11 @@ import type {
   SettingsPermissions,
   SettingsRead,
 } from "@/features/petty-cash-settings/lib/settings";
-import type { MappingKey, XeroRead } from "@/features/petty-cash-settings/lib/xeroSettings";
+import {
+  SAME_ADDITION_BANK,
+  type MappingKey,
+  type XeroRead,
+} from "@/features/petty-cash-settings/lib/xeroSettings";
 import {
   PettyCashSettingsScreen,
   READ_ONLY,
@@ -157,6 +161,7 @@ function settings(over: Partial<SettingsRead> = {}): SettingsRead {
 const KEYS: MappingKey[] = [
   "main_bank",
   "deposit_bank",
+  "addition_bank",
   "cashsale_account",
   "cashsale_contact",
   "owners_account",
@@ -167,6 +172,7 @@ const KEYS: MappingKey[] = [
 const LABELS: Record<MappingKey, string> = {
   main_bank: "Petty Cash Account",
   deposit_bank: "Deposit Bank Account",
+  addition_bank: "Cash Addition Bank Account",
   cashsale_account: "Cash Sales account code",
   cashsale_contact: "Cash Sales contact",
   owners_account: "Director Personal Account code",
@@ -191,6 +197,8 @@ const CONTACTS = [
 const SAVED: Record<MappingKey, string | null> = {
   main_bank: "b1",
   deposit_bank: "b2",
+  // cash may be added from the bank it is deposited into (2026-12-21)
+  addition_bank: "b2",
   cashsale_account: "a1",
   cashsale_contact: "c1",
   owners_account: "a2",
@@ -733,6 +741,35 @@ describe("PettyCashSettingsScreen", () => {
     );
   });
 
+  it("the Cash Addition Bank Account: never the Petty Cash Account, the deposit bank allowed (2026-12-21)", async () => {
+    // a saved cash addition bank that is the Petty Cash Account's is said at once
+    let read = xero({ mapping: { ...SAVED, addition_bank: "b1" } });
+    api({
+      "GET /settings": () => json(settings()),
+      "GET /settings/xero": () => json(read),
+      "PUT /settings/xero/mapping": (body) => {
+        read = xero({ mapping: body as Record<MappingKey, string> });
+        return json({ ...read, message: "Account mapping saved.", first_save: false });
+      },
+    });
+    show();
+    await drawn();
+    const user = userEvent.setup();
+    const mapping = card("Account mapping");
+    const addition = await mapping.findByRole("combobox", { name: /cash is added from/ });
+    expect(addition).toHaveValue("Petty Cash - 090");
+    expect(mapping.getAllByText(SAME_ADDITION_BANK).length).toBeGreaterThan(0);
+    // its picker never offers the Petty Cash Account's bank; the deposit bank is fine
+    await user.click(addition);
+    expect(mapping.getAllByRole("option").map((o) => o.textContent)).toEqual(["HSBC Current091"]);
+    await user.click(mapping.getByRole("option", { name: /HSBC Current/ }));
+    expect(addition).toHaveValue("HSBC Current - 091");
+    expect(mapping.queryByText(SAME_ADDITION_BANK)).not.toBeInTheDocument();
+    await user.click(mapping.getByRole("button", { name: "Save Changes" }));
+    expect(await screen.findByText("Account mapping saved.")).toBeInTheDocument();
+    expect(sent("PUT /settings/xero/mapping")).toEqual([SAVED]);
+  });
+
   it("first setup: a refused Save lists what is missing; the first save stays here, saying so", async () => {
     const empty = Object.fromEntries(KEYS.map((k) => [k, null])) as Record<MappingKey, null>;
     api({
@@ -758,12 +795,13 @@ describe("PettyCashSettingsScreen", () => {
     await user.click(mapping.getByRole("button", { name: "Save Changes" }));
 
     const summary = within(mapping.getByRole("alert"));
-    expect(summary.getAllByRole("link")).toHaveLength(7);
+    expect(summary.getAllByRole("link")).toHaveLength(8);
     expect(summary.getByRole("link", { name: "Choose the Deposit Bank Account." })).toBeVisible();
     expect(sent("PUT /settings/xero/mapping")).toEqual([]);
 
     const picks: [RegExp, RegExp][] = [
       [/deposit excess cash/, /HSBC Current/],
+      [/cash is added from/, /HSBC Current/],
       [/account code for cash sales/, /Sales/],
       [/Customer contact/, /Walk-in Customer/],
       [/Advance Payment from director/, /Owner Drawings/],
