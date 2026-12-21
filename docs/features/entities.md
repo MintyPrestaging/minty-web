@@ -14,6 +14,10 @@ is the whole screen (the layout, below).
   Terms gate takes it (`authentication.md`), and since 2026-10-12 the document it shows is this
   app's too ([legal.md](legal.md)). Always, since phase 2 (2026-10-05): the
   `MINTY_WEB_HUB` switch and Flask's own list are gone.
+- **After accepting an invitation (owner, 2026-12-16).** accounts-api's code and Xero sign-ins
+  land every accepted invitation here (`/entity` → this list), whatever the company's modules or
+  the person's role; the new company's card is in the first read and routes on from there. An
+  invitation sent with a subscription transfer lands on the incoming requests instead.
 - **From this app.** The side menu's _Select Entity_, the portal overview's _Back to the entity
   dashboard_ when no company is in the cookie, the empty Manage Subscriptions list and `mintyEntryUrl`'s fallback all
   lead here (`HUB_PATHS.entities`).
@@ -86,7 +90,7 @@ the chevron lower right.
 the setup (its subscriber) or a superuser may open it. accounts-api says so per row
 (`can_set_up: false`, `lib/entityRows.isLockedSetup`), and the card is drawn with no link and no
 chevron, with "You can open it once its setup is finished. For updates, contact <name>, <address>." under the name (2026-12-10: the address is the subscriber's email, else their username; an email is a mailto link, `setupContact`; `LockedSetupCard`, `setupLockedHint`; accounts-api's `setup_contact`, the second sentence left out when it sends none). An
-invitee accepted into such a company lands on this list, never in the wizard. An older API that
+invitee accepted into such a company lands on this list like every invitee, never in the wizard. An older API that
 sends no `can_set_up` leaves the row a link.
 CSS alone (the row wraps in reverse, so the badges are what moves, and they move up). Search is Flask's: case-insensitive, anywhere in the name. The "+" and the empty
 state's _Create Entity_ go to Minty's `/entity/create` (the onboarding wizard).
