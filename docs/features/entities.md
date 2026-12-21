@@ -100,6 +100,37 @@ state's _Create Entity_ go to Minty's `/entity/create` (the onboarding wizard).
 signs the person in first - no token in the address since gap 4, 2026-11-09), and the module selector checks the membership, records the visit (`last_accessed_at`, and the person's own `entity_view` for Last viewed) and picks
 the module (or resumes the wizard for a company still in onboarding).
 
+## The trial-ending reminder (owner, 2026-12-21)
+
+A pop-up over the list, reminding people of a company on a free trial to add a card and activate
+before it ends (`components/TrialReminderDialog.tsx` on `ConfirmDialog`, the hourglass; words in
+`lib/trialReminder.ts`). **minty-subscription-api decides which companies and when**
+(`api/trialReminder.ts` → `GET /api/me/subscriptions/trial-reminder`, read once after the list's
+first read): a running trial that will not convert (not activated - a card alone does not count),
+at its checkpoints **D-7, D-3 and D-1** counted on the company's calendar; the person's own
+companies where they are the **subscriber** (whatever their role) or **accountant and up** -
+cashiers and shop managers never see it, nor do Minty's own people. The email at the same
+checkpoints goes to the subscriber only (subscription-api's `notify-trial-ending`).
+
+- **Title:** "Your free trial ends on 4 Jan" (the companies' shared end), or "Your free trials are
+  ending" when their dates differ. **Body:** "From 4 January 2027, your Minty subscription will move
+  to a paid plan." / "To keep using Minty without interruption, please add a payment card and
+  activate your subscription." (Jayden's copy, 2026-12-21).
+- **One company, the person its subscriber:** the company under the title, **Add a card** (Manage
+  subscriptions with it in view, `/subscription/subscriptions?entity=<id>`) and **Remind me later**.
+- **One company, someone else its subscriber:** "Please ask <subscriber> to add a card and activate
+  the subscription for <company>." and **Got it** alone - only the subscriber may add the card.
+- **Several companies:** one list, each with its end date when they differ, an **Add a card** link
+  on the person's own and whom to ask on the others; below it **Remind me later** when any company
+  is theirs, else **Got it**.
+- **Closed on the server, per checkpoint:** every way out (Add a card included) sends the listed
+  companies to `POST /api/me/subscriptions/trial-reminder/dismiss`; the server keeps one
+  `notice_dismissal` row per person and checkpoint, so it stays closed on every device until the next
+  checkpoint (or a later trial). A refused close is said in a toast. A hand-over modal
+  (`NoticeDialog`) goes first; a superuser's Refresh never reopens it.
+- Dev fixtures: `?fixture=TRIAL_REMINDER`, `TRIAL_REMINDER_ASK`, `TRIAL_REMINDERS` (the list plus
+  `REMINDER_FIXTURES`' companies; closing one tells the server nothing).
+
 ## AI allowances (2026-11-18, a list mode since 2026-11-19)
 
 **AI allowances is a mode of this list, like Archive, for superusers only** (owner, 2026-11-19: no

@@ -16,8 +16,15 @@ import {
   requireApp,
   storedScope,
 } from "../../../e2e/helpers";
-import { ARCHIVED_ROW, INVITED, LIST, SUPERUSER } from "../__fixtures__/entities";
+import {
+  ARCHIVED_ROW,
+  INVITED,
+  LIST,
+  REMINDER_FIXTURES,
+  SUPERUSER,
+} from "../__fixtures__/entities";
 import type { EntityListAnswer } from "../api/entities";
+import type { TrialReminderCompany } from "../api/trialReminder";
 
 const STUB_CREDS = {
   secret: "stub-flask-never-sees-this",
@@ -64,6 +71,28 @@ async function stubFlask(page: Page, list: EntityListAnswer = LIST): Promise<str
     }),
   );
   return asked;
+}
+
+/**
+ * The trial-ending reminder's read and close (minty-subscription-api), as the server keeps them:
+ * once closed, the next read answers no companies. Returns the ids each close sent.
+ */
+async function stubReminder(page: Page, companies: TrialReminderCompany[]): Promise<string[][]> {
+  const closed: string[][] = [];
+  await page.route(`${SUBSCRIPTION_API_URL}/api/me/subscriptions/trial-reminder**`, (route) => {
+    const request = route.request();
+    if (request.method() === "POST") {
+      closed.push((request.postDataJSON() as { entity_ids: string[] }).entity_ids);
+      return route.fulfill({ status: 200, contentType: "application/json", body: '{"closed":[]}' });
+    }
+    if (request.method() !== "GET") return route.fallback();
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ companies: closed.length ? [] : companies }),
+    });
+  });
+  return closed;
 }
 
 test.describe("the entity list", () => {
@@ -562,6 +591,52 @@ test.describe("the entity list", () => {
       await expect(dialog).toBeHidden();
     });
   }
+
+  // The trial-ending reminder (owner, 2026-12-21): over the list, fitting every width, closed on
+  // the server until the next checkpoint.
+  for (const width of [360, 768, 1440]) {
+    test(`the trial-ending reminder fits and stays closed at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await stubFlask(page, LIST);
+      const closed = await stubReminder(page, REMINDER_FIXTURES.TRIAL_REMINDERS!);
+      await handoff(page, creds(), "/entities");
+
+      const dialog = page.getByRole("dialog", { name: "Your free trials are ending" });
+      await expect(dialog).toBeVisible();
+      const add = dialog.getByRole("link", { name: /^Add a card for .*Scenario 5/ });
+      await expect(add).toHaveAttribute("href", "/subscription/subscriptions?entity=e-scenario-5");
+      await expect(
+        dialog.getByText(
+          /^Please ask Rebecca Park to add a card and activate the subscription for/,
+        ),
+      ).toBeVisible();
+      const later = dialog.getByRole("button", { name: "Remind me later" });
+      const box = (await later.boundingBox())!;
+      expect(box.height >= 44 && box.x >= 0 && box.x + box.width <= width).toBeTruthy();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
+
+      await later.click();
+      await expect(dialog).toBeHidden();
+      expect(closed).toEqual([["e-scenario-5", "e-scenario-6"]]);
+      await page.reload();
+      await expect(page.getByRole("list", { name: "Your entities" })).toBeVisible();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+  }
+
+  test("the subscriber's Add a card opens Manage subscriptions for the company", async ({
+    page,
+  }) => {
+    await stubFlask(page, LIST);
+    const closed = await stubReminder(page, REMINDER_FIXTURES.TRIAL_REMINDER!);
+    await handoff(page, creds(), "/entities");
+    const dialog = page.getByRole("dialog", { name: "Your free trial ends on 4 Jan" });
+    await dialog.getByRole("button", { name: "Add a card" }).click();
+    await expect(page).toHaveURL(/\/subscription\/subscriptions\?entity=e-scenario-5$/);
+    expect(closed).toEqual([["e-scenario-5"]]);
+  });
 
   test("a token minted inside a company is traded for one that is not", async ({ page }) => {
     await stubFlask(page);

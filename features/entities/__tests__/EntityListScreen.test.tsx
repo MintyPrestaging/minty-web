@@ -20,19 +20,33 @@ import {
   EMPTY,
   INVITED,
   LIST,
+  REMINDER_FIXTURES,
   SUPERUSER,
 } from "@/features/entities/__fixtures__/entities";
 import type { EntityListAnswer } from "@/features/entities/api/entities";
 import { EntityListScreen } from "@/features/entities/routes/EntityListScreen";
 
 const replace = vi.fn();
+const push = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace, back: vi.fn() }),
+  useRouter: () => ({ push, replace, back: vi.fn() }),
   usePathname: () => "/entities",
 }));
 
 const TOKEN = "h.eyJ1c2VyX2lkIjoidTEifQ.s";
 const fetchMock = vi.fn<typeof fetch>();
+// The trial-ending reminder is its own read (minty-subscription-api): answered here, apart from
+// the list's queue, so every other test's calls stay as they were. No companies by default.
+const reminderMock = vi.fn<typeof fetch>();
+const routedFetch: typeof fetch = (input, init) =>
+  String(input).includes("/trial-reminder") ? reminderMock(input, init) : fetchMock(input, init);
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
 const navigate = vi.fn<(url: string) => void>();
 
 function serve(answer: EntityListAnswer | { error: string }, status = 200) {
@@ -59,7 +73,11 @@ const list = () => within(screen.getByRole("list", { name: "Your entities" }));
 
 describe("EntityListScreen", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", routedFetch);
+    reminderMock.mockReset();
+    reminderMock.mockImplementation(async (input) =>
+      String(input).endsWith("/dismiss") ? json({ closed: [] }) : json({ companies: [] }),
+    );
     _resetHandoffForTests(navigate);
     setAuth(TOKEN, "", "");
     window.history.replaceState({}, "", "/entities");
@@ -307,6 +325,136 @@ describe("EntityListScreen", () => {
 
     await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  describe("the trial-ending reminder (owner, 2026-12-21)", () => {
+    function remind(name: keyof typeof REMINDER_FIXTURES) {
+      reminderMock.mockImplementation(async (input) =>
+        String(input).endsWith("/dismiss")
+          ? json({ closed: [] })
+          : json({ companies: REMINDER_FIXTURES[name] }),
+      );
+    }
+
+    function dismissed(): string[][] {
+      return reminderMock.mock.calls
+        .filter(([input]) => String(input).endsWith("/dismiss"))
+        .map(([, init]) => JSON.parse(String((init as RequestInit).body)).entity_ids);
+    }
+
+    it("the subscriber adds a card or is reminded later, closed on the server", async () => {
+      serve(LIST);
+      remind("TRIAL_REMINDER");
+      show();
+      const dialog = await screen.findByRole("dialog");
+      expect(dialog).toHaveAccessibleName("Your free trial ends on 4 Jan");
+      expect(
+        within(dialog).getByText(
+          "From 4 January 2027, your Minty subscription will move to a paid plan.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(dialog).getByText(
+          "To keep using Minty without interruption, please add a payment card and activate your subscription.",
+        ),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByText(/Scenario 5/)).toBeInTheDocument();
+      expect(within(dialog).getByRole("button", { name: "Add a card" })).toBeInTheDocument();
+      expect(String(reminderMock.mock.calls[0][0])).toBe(
+        `${env.SUBSCRIPTION_API_URL}/api/me/subscriptions/trial-reminder`,
+      );
+
+      await userEvent.click(within(dialog).getByRole("button", { name: "Remind me later" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await waitFor(() => expect(dismissed()).toEqual([["e-scenario-5"]]));
+    });
+
+    it("Add a card closes it, then goes to Manage subscriptions for the company", async () => {
+      serve(LIST);
+      remind("TRIAL_REMINDER");
+      show();
+      const dialog = await screen.findByRole("dialog");
+      await userEvent.click(within(dialog).getByRole("button", { name: "Add a card" }));
+      await waitFor(() =>
+        expect(push).toHaveBeenCalledWith("/subscription/subscriptions?entity=e-scenario-5"),
+      );
+      expect(dismissed()).toEqual([["e-scenario-5"]]);
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("an admin or accountant who is not the subscriber is told whom to ask, then Got it", async () => {
+      serve(LIST);
+      remind("TRIAL_REMINDER_ASK");
+      show();
+      const dialog = await screen.findByRole("dialog");
+      expect(
+        within(dialog).getByText(
+          "Please ask Rebecca Park to add a card and activate the subscription for Digitalisation - Scenario 5 - Free trial + Active.",
+        ),
+      ).toBeInTheDocument();
+      expect(within(dialog).queryByRole("button", { name: "Add a card" })).toBeNull();
+      expect(within(dialog).getAllByRole("button")).toHaveLength(1);
+      await userEvent.click(within(dialog).getByRole("button", { name: "Got it" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await waitFor(() => expect(dismissed()).toEqual([["e-scenario-5"]]));
+    });
+
+    it("several companies come in one list, each with its own way to act", async () => {
+      serve(LIST);
+      remind("TRIAL_REMINDERS");
+      show();
+      const dialog = await screen.findByRole("dialog");
+      expect(dialog).toHaveAccessibleName("Your free trials are ending");
+      const rows = within(within(dialog).getByRole("list", { name: "Entities on a free trial" }));
+      expect(rows.getByText("Trial ends 4 January 2027")).toBeInTheDocument();
+      expect(rows.getByText("Trial ends 25 January 2027")).toBeInTheDocument();
+      expect(
+        rows.getByText(
+          "Please ask Rebecca Park to add a card and activate the subscription for Digitalisation - Scenario 6 - Expired + Free trial.",
+        ),
+      ).toBeInTheDocument();
+      // one of them is the person's own, so the way out is Remind me later
+      expect(
+        within(dialog)
+          .getAllByRole("button")
+          .map((b) => b.textContent),
+      ).toEqual(["Remind me later"]);
+      const addCard = rows.getByRole("link", {
+        name: "Add a card for Digitalisation - Scenario 5 - Free trial + Active",
+      });
+      expect(addCard).toHaveAttribute("href", "/subscription/subscriptions?entity=e-scenario-5");
+      await userEvent.click(addCard);
+      await waitFor(() =>
+        expect(push).toHaveBeenCalledWith("/subscription/subscriptions?entity=e-scenario-5"),
+      );
+      expect(dismissed()).toEqual([["e-scenario-5", "e-scenario-6"]]);
+    });
+
+    it("a close the server refuses is said", async () => {
+      serve(LIST);
+      remind("TRIAL_REMINDER");
+      reminderMock.mockImplementation(async (input) =>
+        String(input).endsWith("/dismiss")
+          ? json({ error: "Something got stuck on my end!" }, 500)
+          : json({ companies: REMINDER_FIXTURES.TRIAL_REMINDER }),
+      );
+      show();
+      const dialog = await screen.findByRole("dialog");
+      await userEvent.click(within(dialog).getByRole("button", { name: "Remind me later" }));
+      expect(await screen.findByText("Something got stuck on my end!")).toBeInTheDocument();
+    });
+
+    it("waits for a hand-over modal to close first", async () => {
+      serve({ ...LIST, notices: [{ category: "dialog", message: "Not connected." }] });
+      remind("TRIAL_REMINDER");
+      show("signed-hand-over");
+      const first = await screen.findByRole("dialog");
+      expect(first).toHaveAccessibleName("Xero wasn't connected");
+      await userEvent.click(within(first).getByRole("button", { name: "Close" }));
+      expect(await screen.findByRole("dialog")).toHaveAccessibleName(
+        "Your free trial ends on 4 Jan",
+      );
+    });
   });
 
   it("a token minted inside a company goes back for one that is not, before reading anything", async () => {
