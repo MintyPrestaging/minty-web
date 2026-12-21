@@ -42,6 +42,9 @@ export type PortalModule = {
   /** Already formatted - "15 Aug 2026". Null when there is no date to show. */
   date: string | null;
   date_iso: string | null;
+  /** `ended` only: suspended for non-payment (true), or the customer's own cancellation ran out
+   * (false - "Cancelled"; the owner, 2026-12-21). Absent from an older API. */
+  suspended?: boolean;
 };
 
 export type PortalEntity = {

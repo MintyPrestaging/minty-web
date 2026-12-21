@@ -283,10 +283,6 @@ export function trialConfirmed(card: ModuleCard): boolean {
 /** The tick the API's state gives a card, and the change a press would make. */
 export function tickOf(card: ModuleCard): { tick: TickState; seam: TickSeam | null } {
   if (card.subscription_status === "past_due") return { tick: "unticked", seam: "reactivate" };
-  // A cancellation that still owes unpaid past-due days: keeping it pays them, so it goes the
-  // quoted reactivate way (the API refuses a plain `renew` for it with a 409).
-  if (winding(card) && (card.arrears_owed ?? 0) > 0)
-    return { tick: "unticked", seam: "reactivate_ended" };
   if (winding(card)) return { tick: "unticked", seam: "resume" };
   if (billable(card)) return { tick: "ticked", seam: "cancel" };
   // A confirmed trial unticked: still a trial, and ticking it again RESUMES it (`renew` puts the
@@ -306,9 +302,8 @@ export function tickOf(card: ModuleCard): { tick: TickState; seam: TickSeam | nu
 /** The chip a changed card carries: what the confirmed change would do to it. */
 function chipOf(card: ModuleCard, wanted: boolean): Chip | null {
   if (wanted) {
-    // A plain cancellation being undone reads "Revert Cancellation" (the user, 2026-12-14); one
-    // that owes past-due days is paid for first, so it stays "Reactivate".
-    if (winding(card) && tickOf(card).seam !== "reactivate_ended") return "Revert Cancellation";
+    // A cancellation being undone reads "Revert Cancellation" (the user, 2026-12-14).
+    if (winding(card)) return "Revert Cancellation";
     return winding(card) || card.subscription_status === "past_due" || card.terminated
       ? "Reactivate"
       : "Adding";
@@ -772,8 +767,9 @@ function cardFromList(m: PortalModule): ModuleCard {
         access_end_date: day,
       };
     case "ended":
-      // Paid for once and ended (owner, 2026-12-12): Subscription Suspended, never Trial Expired.
-      return { ...card, terminated: true, access_end_date: day };
+      // Paid for once and ended (owner, 2026-12-12), never Trial Expired: suspended for
+      // non-payment, or a cancellation that ran out (owner, 2026-12-21).
+      return { ...card, terminated: true, suspended: m.suspended !== false, access_end_date: day };
     default:
       return card;
   }

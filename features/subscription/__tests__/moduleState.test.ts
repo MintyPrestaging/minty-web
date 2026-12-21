@@ -221,9 +221,19 @@ describe("daysUntil", () => {
   });
 });
 
-describe("an ended paid module (owner, 2026-12-12)", () => {
-  // A past-due termination, or a paid cancellation that ran out: the API flags it `terminated`.
-  const ended: ModuleCard = { ...petty("D"), terminated: true, arrears_owed: 13548 };
+describe("an ended paid module (owner, 2026-12-12; suspended 2026-12-21)", () => {
+  // Suspended for non-payment: the API flags it `terminated` and `suspended`.
+  const ended: ModuleCard = { ...petty("D"), terminated: true, suspended: true };
+
+  it("a cancellation that ran out reads 'Subscription Cancelled', never 'Suspended' (owner, 2026-12-21)", () => {
+    const cancelled: ModuleCard = { ...petty("D"), terminated: true, suspended: false };
+    expect(moduleState(cancelled)).toBe("terminated");
+    expect(resolveModuleState(cancelled, TODAY).status).toEqual({
+      text: "Subscription Cancelled",
+      tone: "muted",
+    });
+    expect(resolveModuleState(cancelled, TODAY).cta?.kind).toBe("reactivate_ended");
+  });
 
   it("is terminated - 'Subscription Suspended', not 'Trial Expired' - and offers Reactivate Subscription", () => {
     expect(moduleState(ended)).toBe("terminated");

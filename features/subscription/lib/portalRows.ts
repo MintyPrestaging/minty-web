@@ -67,12 +67,13 @@ function cellFor(m: PortalModule, today: Date): Omit<ModuleCell, "code" | "name"
         daysRemaining: null,
       };
     // Past due or ended: both reactivate, so both are "Suspended" over Activate (the user,
-    // 2026-12-14). The row opens ticked; the row's own seam decides pay-the-invoice or reactivate_ended.
+    // 2026-12-14) - except an ended cancellation, which is "Cancelled" (the owner, 2026-12-21).
+    // The row opens ticked; the row's own seam decides pay-the-invoice or reactivate_ended.
     case "past_due":
     case "ended":
       return {
         kind: "reactivate",
-        eyebrow: "Suspended",
+        eyebrow: m.status === "ended" && m.suspended === false ? "Cancelled" : "Suspended",
         text: "Activate",
         tone: "teal",
         daysRemaining: null,

@@ -80,6 +80,18 @@ describe("an ended paid module", () => {
     });
   });
 
+  it("a cancellation that ran out reads Cancelled, never Suspended (owner, 2026-12-21)", () => {
+    const cancelled = { ...endedModule(), date_label: "Cancelled", suspended: false };
+    expect(moduleCell(cancelled, TODAY)).toMatchObject({
+      kind: "reactivate",
+      eyebrow: "Cancelled",
+      text: "Activate",
+    });
+    expect(moduleCell({ ...endedModule(), suspended: true }, TODAY)).toMatchObject({
+      eyebrow: "Suspended",
+    });
+  });
+
   it("a viewer who may not manage sees the word, no button", () => {
     const willow = byName("Willow Court Limited");
     const row = toRow(

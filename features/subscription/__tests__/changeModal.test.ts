@@ -280,25 +280,25 @@ describe("an ended paid module reactivated (owner, 2026-12-12)", () => {
     currency: "HKD",
     lines: [
       {
-        kind: "unpaid_days",
+        kind: "failed_period",
         product: "Petty Cash",
-        period_start: "2027-01-14T16:00:00+00:00",
-        period_end: "2027-01-29T16:00:00+00:00",
-        amount: 13548,
-        amount_formatted: "135.48",
+        period_start: "2026-12-31T16:00:00+00:00",
+        period_end: "2027-01-31T16:00:00+00:00",
+        amount: 28000,
+        amount_formatted: "280.00",
       },
       {
         kind: "new_period",
         product: "Petty Cash",
-        period_start: "2027-02-01T16:00:00+00:00",
-        period_end: "2027-02-14T16:00:00+00:00",
-        amount: 11742,
-        amount_formatted: "117.42",
+        period_start: "2027-02-04T16:00:00+00:00",
+        period_end: "2027-03-04T16:00:00+00:00",
+        amount: 28000,
+        amount_formatted: "280.00",
       },
     ],
-    total: 25290,
-    total_formatted: "252.90",
-    next_billing_date: "2027-02-14T16:00:00+00:00",
+    total: 56000,
+    total_formatted: "560.00",
+    next_billing_date: "2027-03-04T16:00:00+00:00",
     monthly: 28000,
     monthly_formatted: "280.00",
     label: "Petty Cash",
@@ -315,10 +315,10 @@ describe("an ended paid module reactivated (owner, 2026-12-12)", () => {
       tail: "",
     });
     expect(text(m)).toEqual([
-      "Unpaid days: 15 January 2027 to 30 January 2027 - HKD 135.48",
-      "New period: 2 February 2027 to 15 February 2027 - HKD 117.42",
-      "Total today: HKD 252.90",
-      "Your next billing date stays 15 February 2027.",
+      "Suspended period: 1 January 2027 to 1 February 2027 - HKD 280.00",
+      "New period: 5 February 2027 to 5 March 2027 - HKD 280.00",
+      "Total today: HKD 560.00",
+      "Your next billing date is 5 March 2027.",
     ]);
     expect(m.confirmLabel).toBe(CONFIRM);
   });
