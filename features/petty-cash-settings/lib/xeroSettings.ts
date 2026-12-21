@@ -103,8 +103,9 @@ export const MAPPING_GROUPS: readonly {
       },
     ],
   },
-  // Each sales account has its own code (owner, 2026-11-17: "each sales should be tied"): the day's
-  // sales invoice in Xero gets a line for each. Optional; drawn only while that account is ticked.
+  // Each sales account has its own code (owner, 2026-11-17: "each sales should be tied"). Optional;
+  // drawn only while that account is ticked. Not published to Xero (the user, 2026-12-21): the day's
+  // sales invoice has Cash Sales only, and `NOT_PUBLISHED` says so under both while connected.
   {
     title: "Electronic Payment Sales",
     fields: [
@@ -168,6 +169,15 @@ export const MAPPING_GROUPS: readonly {
     ],
   },
 ];
+
+/** Electronic Payment Sales' and Delivery Sales' codes: kept, but not published to Xero (the user,
+ * 2026-12-21; minty-petty-cash-api `sales_lines`). */
+export const SALE_CODE_KEYS: ReadonlySet<MappingKey> = new Set<MappingKey>([
+  "electronicsale_account",
+  "deliverysale_account",
+]);
+/** Said under each of them while the company is connected to Xero, a code picked or not. */
+export const NOT_PUBLISHED = "This data will not be published to Xero";
 
 export const SAME_BANK =
   "The Petty Cash Account and the Deposit Bank Account can't be the same. Choose a different one for each.";

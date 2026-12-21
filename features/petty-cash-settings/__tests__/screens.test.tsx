@@ -1171,8 +1171,9 @@ describe("PettyCashSettingsScreen - each sales account's code", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("offers the two codes, optional, and sends the one picked", async () => {
-    const read = xero();
+  /** A read with the two codes after Cash Sales', neither picked. */
+  function withSaleCodes(over: Partial<XeroRead> = {}): XeroRead {
+    const read = { ...xero(), ...over };
     const at = read.mapping!.findIndex((f) => f.key === "cashsale_account") + 1;
     const codeField = (key: MappingKey, label: string) => ({
       key,
@@ -1188,6 +1189,50 @@ describe("PettyCashSettingsScreen - each sales account's code", () => {
       codeField("electronicsale_account", "Electronic Payment sales account code"),
       codeField("deliverysale_account", "Delivery sales account code"),
     );
+    return read;
+  }
+
+  // the user, 2026-12-21: Electronic and Delivery sales are not published to Xero; said under both
+  // pickers while connected, a code picked or not ("dont make it go away")
+  it("says under both codes that they are not published to Xero, a code picked or not", async () => {
+    const read = withSaleCodes();
+    api({
+      "GET /settings": () => json(settings()),
+      "GET /settings/xero": () => json(read),
+    });
+    show();
+    await drawn();
+    const mapping = card("Account mapping");
+    const electronic = await mapping.findByRole("combobox", {
+      name: /Select account code for electronic payment sales/,
+    });
+    expect(mapping.getAllByText("This data will not be published to Xero")).toHaveLength(2);
+    expect(electronic).toHaveAccessibleDescription("This data will not be published to Xero");
+    const user = userEvent.setup();
+    await user.click(electronic);
+    await user.click(mapping.getByRole("option", { name: /Sales/ }));
+    expect(mapping.getAllByText("This data will not be published to Xero")).toHaveLength(2);
+  });
+
+  it.each([
+    ["keeping its books in Minty", { minty: true }],
+    ["with Xero disconnected", { live: false }],
+  ])("says nothing of Xero for a company %s", async (_, over) => {
+    api({
+      "GET /settings": () => json(settings()),
+      "GET /settings/xero": () => json(withSaleCodes(over)),
+    });
+    show();
+    await drawn();
+    const mapping = card("Account mapping");
+    await mapping.findByRole("combobox", {
+      name: /Select account code for electronic payment sales/,
+    });
+    expect(mapping.queryByText("This data will not be published to Xero")).toBeNull();
+  });
+
+  it("offers the two codes, optional, and sends the one picked", async () => {
+    const read = withSaleCodes();
     api({
       "GET /settings": () => json(settings()),
       "GET /settings/xero": () => json(read),
