@@ -28,7 +28,6 @@ import {
   CONTACT_EMPTY,
   MAPPING_GROUPS,
   NOT_PUBLISHED,
-  SALE_CODE_KEYS,
   accountOptions,
   codeLabel,
   codesBody,
@@ -534,8 +533,9 @@ function MappingForm({
                         `${archivedName} is archived in Xero. Restore it in Xero, or choose another contact here.`
                   : undefined);
               const problemId = `${id}-problem`;
-              // the user, 2026-12-21: not published to Xero - said while connected, a code picked or not
-              const unpublished = !minty && !offline && SALE_CODE_KEYS.has(key);
+              // the user, 2026-12-21: not published to Xero - said for a Xero company, connected or
+              // disconnected for now (2026-12-22), a code picked or not; a Minty-only one has no Xero
+              const unpublished = minty ? undefined : NOT_PUBLISHED[key];
               const noteId = `${id}-note`;
               if (adding?.key === key) {
                 const emptyNote = adding.refusedEmpty && !adding.name.trim() ? CONTACT_EMPTY : null;
@@ -647,7 +647,7 @@ function MappingForm({
                   ) : null}
                   {unpublished ? (
                     <p id={noteId} className="mt-1 text-[13px] text-set-ink-2">
-                      {NOT_PUBLISHED}
+                      {unpublished}
                     </p>
                   ) : null}
                   {picked[key].startsWith(NEW_CONTACT) ? (

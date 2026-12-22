@@ -1228,35 +1228,45 @@ describe("PettyCashSettingsScreen - each sales account's code", () => {
     return read;
   }
 
-  // the user, 2026-12-21: Electronic and Delivery sales are not published to Xero; said under both
-  // pickers while connected, a code picked or not ("dont make it go away")
-  it("says under both codes that they are not published to Xero, a code picked or not", async () => {
-    const read = withSaleCodes();
-    api({
-      "GET /settings": () => json(settings()),
-      "GET /settings/xero": () => json(read),
-    });
-    show();
-    await drawn();
-    const mapping = card("Account mapping");
-    const electronic = await mapping.findByRole("combobox", {
-      name: /Select account code for electronic payment sales/,
-    });
-    expect(mapping.getAllByText("This data will not be published to Xero")).toHaveLength(2);
-    expect(electronic).toHaveAccessibleDescription("This data will not be published to Xero");
-    const user = userEvent.setup();
-    await user.click(electronic);
-    await user.click(mapping.getByRole("option", { name: /Sales/ }));
-    expect(mapping.getAllByText("This data will not be published to Xero")).toHaveLength(2);
-  });
+  // the user, 2026-12-21: Electronic and Delivery sales are not published to Xero; said under each
+  // picker for a Xero company, a code picked or not ("dont make it go away"), and (2026-12-22) in
+  // words of its own, still while Xero is disconnected for a while
+  const ELECTRONIC_NOTE = "Electronic payment sales stay in Minty and are not published to Xero.";
+  const DELIVERY_NOTE = "Delivery sales stay in Minty and are not published to Xero.";
 
   it.each([
-    ["keeping its books in Minty", { minty: true }],
-    ["with Xero disconnected", { live: false }],
-  ])("says nothing of Xero for a company %s", async (_, over) => {
+    ["connected", {}],
+    ["with Xero disconnected for now", { live: false }],
+  ])(
+    "says under each code that its sales are not published to Xero, %s, a code picked or not",
+    async (_, over) => {
+      api({
+        "GET /settings": () => json(settings()),
+        "GET /settings/xero": () => json(withSaleCodes(over)),
+      });
+      show();
+      await drawn();
+      const mapping = card("Account mapping");
+      const electronic = await mapping.findByRole("combobox", {
+        name: /Select account code for electronic payment sales/,
+      });
+      const delivery = mapping.getByRole("combobox", {
+        name: /Select account code for delivery sales/,
+      });
+      expect(electronic).toHaveAccessibleDescription(ELECTRONIC_NOTE);
+      expect(delivery).toHaveAccessibleDescription(DELIVERY_NOTE);
+      const user = userEvent.setup();
+      await user.click(electronic);
+      await user.click(mapping.getByRole("option", { name: /Sales/ }));
+      expect(mapping.getByText(ELECTRONIC_NOTE)).toBeInTheDocument();
+      expect(mapping.getByText(DELIVERY_NOTE)).toBeInTheDocument();
+    },
+  );
+
+  it("says nothing of Xero for a company keeping its books in Minty", async () => {
     api({
       "GET /settings": () => json(settings()),
-      "GET /settings/xero": () => json(withSaleCodes(over)),
+      "GET /settings/xero": () => json(withSaleCodes({ minty: true })),
     });
     show();
     await drawn();
@@ -1264,7 +1274,7 @@ describe("PettyCashSettingsScreen - each sales account's code", () => {
     await mapping.findByRole("combobox", {
       name: /Select account code for electronic payment sales/,
     });
-    expect(mapping.queryByText("This data will not be published to Xero")).toBeNull();
+    expect(mapping.queryByText(/not published to Xero/)).toBeNull();
   });
 
   it("offers the two codes, optional, and sends the one picked", async () => {
