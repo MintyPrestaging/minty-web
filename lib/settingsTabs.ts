@@ -5,8 +5,8 @@
  * app and the leave guard covers every one.
  *
  * A module's settings tab hides when that module is off (`billing` is Payment Request's claim).
- * Users hides below shop manager (owner, 2026-11-12): accounts-api refuses them the list
- * (USER_VIEW_ALL), so the tab would only open on a refusal.
+ * Users hides below cashier (owner, 2026-11-12; cashiers see it since 2026-12-22, members only,
+ * read-only): accounts-api refuses anyone lower the list, so the tab would only open on a refusal.
  */
 
 import { decodeJwtPayload, getAuth } from "@/lib/auth";
@@ -80,8 +80,8 @@ export function settingsBackLink(entityId: string): { href: string; label: strin
   return { href: pettyCashWebUrl(entityId), label: "Back" };
 }
 
-/** Below shop manager: entity_base and cashier (the API's rank ladder, minty_shared.policy). */
-const BELOW_USERS = new Set(["entity_base", "cashier", "client", "user", "no_role", "none"]);
+/** Below cashier: entity_base and no role (the API's rank ladder, minty_shared.policy). */
+const BELOW_USERS = new Set(["entity_base", "user", "no_role", "none"]);
 const SYSTEM_SUPER_ADMIN = new Set(["superadmin", "superuser"]);
 
 /**

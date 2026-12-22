@@ -99,6 +99,10 @@ run" below).
 - [ ] Attempting to remove the payer, the last admin, or a pending handover's nominee is refused
       in Flask's own words — try each of the three.
 - [ ] The "Subscriber" tag appears only on the one person whose card actually pays.
+- [ ] As a cashier: the Users tab shows, with the members and the view-only notice - no Invite, no
+      role select or Remove, no Invitations card.
+- [ ] As a customer: no one on `@oliveandvinehk.com` / `@dailyminty.com` is listed, except the
+      entity's subscriber when that is one of them.
 - [ ] View page source / inspect a member's address field — it must render as plain text, never
       as `innerHTML` (the Jinja-tab bug that let an invited address run script).
 - [ ] Invite with a non-English-character email is refused (`lib/emailInput.ts`); first name,
