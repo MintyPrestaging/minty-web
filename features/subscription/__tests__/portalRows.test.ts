@@ -11,6 +11,7 @@ import {
   menuFor,
   moduleCell,
   nextSort,
+  paymentFailedModule,
   rowSection,
   sortEntities,
   toRow,
@@ -105,13 +106,49 @@ describe("an ended paid module", () => {
     });
   });
 
-  it("only an entity with every module past due sits in the Suspended section", () => {
+  it("only an entity with every module past due or suspended sits in the Suspended section", () => {
     const willow = byName("Willow Court Limited");
     const pastDue = willow.modules[1];
     expect(rowSection([pastDue, { ...pastDue, code: "PETTY_CASH" as const }])).toBe("suspended");
+    // No flag (an older API): not counted as a failed payment.
     expect(rowSection([endedModule(), willow.modules[1]])).toBe("active");
     expect(rowSection([endedModule(), endedModule("PAYMENT_REQUEST")])).toBe("active");
     expect(rowSection([endedModule(), willow.modules[0]])).toBe("active");
+  });
+
+  // Suspended for non-payment (the user, 2026-12-22): treated as past due - the Suspended
+  // section and the Payment failed banner. A cancellation that ran out is not.
+  const suspendedModule = (code: "PETTY_CASH" | "PAYMENT_REQUEST" = "PETTY_CASH") => ({
+    ...endedModule(code),
+    suspended: true,
+  });
+  const cancelledModule = (code: "PETTY_CASH" | "PAYMENT_REQUEST" = "PETTY_CASH") => ({
+    ...endedModule(code),
+    date_label: "Cancelled",
+    suspended: false,
+  });
+
+  it("a suspended module counts as a failed payment; a cancelled one does not", () => {
+    const pastDue = byName("Willow Court Limited").modules[1];
+    expect(paymentFailedModule(pastDue)).toBe(true);
+    expect(paymentFailedModule(suspendedModule())).toBe(true);
+    expect(paymentFailedModule(cancelledModule())).toBe(false);
+    expect(paymentFailedModule(endedModule())).toBe(false);
+  });
+
+  it("every module suspended, or suspended beside past due, sits in the Suspended section", () => {
+    const willow = byName("Willow Court Limited");
+    const pastDue = willow.modules[1];
+    expect(rowSection([suspendedModule(), suspendedModule("PAYMENT_REQUEST")])).toBe("suspended");
+    expect(rowSection([suspendedModule(), pastDue])).toBe("suspended");
+  });
+
+  it("a cancellation that ran out, or anything else beside a suspension, keeps the main list", () => {
+    const willow = byName("Willow Court Limited");
+    expect(rowSection([cancelledModule(), cancelledModule("PAYMENT_REQUEST")])).toBe("active");
+    expect(rowSection([suspendedModule(), cancelledModule("PAYMENT_REQUEST")])).toBe("active");
+    // Willow Court's Petty Cash is a trial still on offer.
+    expect(rowSection([willow.modules[0], suspendedModule("PAYMENT_REQUEST")])).toBe("active");
   });
 });
 

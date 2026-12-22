@@ -280,6 +280,46 @@ describe("useSubscriptionsList", () => {
     );
   });
 
+  // Suspended for non-payment counts as a failed payment, as past due does (the user,
+  // 2026-12-22); a cancellation that ran out does not.
+  function ended(entity: PortalEntity, suspended: boolean): PortalEntity {
+    return {
+      ...entity,
+      modules: entity.modules.map((m) => ({
+        ...m,
+        status: "ended" as const,
+        status_label: "suspended",
+        date_label: suspended ? "Suspended" : "Cancelled",
+        date: null,
+        date_iso: null,
+        suspended,
+      })),
+    };
+  }
+
+  it("a suspended entity is a failed payment: its own section, the banner, its account", async () => {
+    const [cancelled, suspended] = [ended(ENTITIES[0], false), ended(ENTITIES[1], true)];
+    serve(fetchMock, [subscriptionsPage([cancelled, suspended])], []);
+    const { result } = renderHook(() => useSubscriptionsList({ today: TODAY }), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    expect(result.current.suspended.map((r) => r.entity.entity_id)).toEqual([suspended.entity_id]);
+    expect(result.current.active.map((r) => r.entity.entity_id)).toEqual([cancelled.entity_id]);
+    expect(result.current.paymentFailed).toBe(true);
+    act(() => result.current.updatePaymentMethod());
+    expect(push).toHaveBeenLastCalledWith(`/subscription/billing?entity=${suspended.entity_id}`);
+  });
+
+  it("a cancellation that ran out is not a failed payment: main list, no banner", async () => {
+    serve(fetchMock, [subscriptionsPage([ended(ENTITIES[0], false)])], []);
+    const { result } = renderHook(() => useSubscriptionsList({ today: TODAY }), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    expect(result.current.suspended).toEqual([]);
+    expect(result.current.active).toHaveLength(1);
+    expect(result.current.paymentFailed).toBe(false);
+  });
+
   it("the seams land where the design points", async () => {
     serve(fetchMock, [subscriptionsPage()], INCOMING_TRANSFERS);
     const { result } = renderHook(() => useSubscriptionsList({ today: TODAY }), { wrapper });

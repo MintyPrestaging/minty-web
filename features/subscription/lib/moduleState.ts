@@ -91,6 +91,9 @@ export type ModuleView = {
   /** Days until the period or access ends, where the state names one; else null. */
   daysRemaining: number | null;
   cta: ModuleCta;
+  /** Ended for non-payment (`terminated` with the API's `suspended: true`): a failed payment,
+   * as past due is. False for a cancellation that ran out. */
+  suspended: boolean;
 };
 
 const CTA: Record<ModuleState, ModuleCta> = {
@@ -220,6 +223,7 @@ export function resolveModuleState(
     status,
     daysRemaining,
     cta: CTA[state],
+    suspended: state === "terminated" && card.suspended === true,
   };
 }
 
@@ -254,7 +258,10 @@ export function sharedCta(views: ModuleView[]): ModuleCta | null {
     : null;
 }
 
-/** The page banner (frame 03-F) shows when any module is suspended. */
+/**
+ * The page banner (frame 03-F) shows when a payment failed: a module past due, or one suspended
+ * after its past-due window ran out (the user, 2026-12-22). Not a cancellation that ran out.
+ */
 export function paymentFailed(views: ModuleView[]): boolean {
-  return views.some((v) => v.state === "past_due");
+  return views.some((v) => v.state === "past_due" || v.suspended);
 }

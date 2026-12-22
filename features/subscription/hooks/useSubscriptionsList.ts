@@ -115,6 +115,7 @@ import type { OpenedAccount } from "@/features/subscription/hooks/useCardForm";
 import {
   matches,
   nextSort,
+  paymentFailedModule,
   sortEntities,
   toRow,
   type ListSort,
@@ -476,7 +477,7 @@ export function useSubscriptionsList({
   }, [entities, query, sort, day]);
 
   const paymentFailed = useMemo(
-    () => entities.some((e) => e.modules.some((m) => m.status === "past_due")),
+    () => entities.some((e) => e.modules.some(paymentFailedModule)),
     [entities],
   );
 
@@ -1195,7 +1196,7 @@ export function useSubscriptionsList({
   // and the billing page opens the account THAT company is on - the card that needs fixing,
   // rather than whichever account happens to be the payer's oldest.
   const updatePaymentMethod = useCallback(() => {
-    const failing = entities.find((e) => e.modules.some((m) => m.status === "past_due"));
+    const failing = entities.find((e) => e.modules.some(paymentFailedModule));
     router.push(BILLING.account({ entity: failing?.entity_id ?? null }));
   }, [router, entities]);
   // To where the person came from (past Transfer and Incoming); the overview in a fresh tab.
