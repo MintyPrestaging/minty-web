@@ -22,7 +22,7 @@ minty-petty-cash-api, through `lib/apiClient.ts` `pettyCashFetch` (the module to
 company is in the path - its door, `core/auth.py`, never reads a header, wants `module ==
 "billing"`, and answers 409 for a company still onboarding). `PETTY_CASH_API_URL` (`lib/env.ts`;
 local `http://localhost:8010`); the API lists the hub in its CORS origins (`MINTY_WEB_URL` in its
-default since 2026-11-10; development's override in minty-infra lists `dev-my`). Every path is
+default since 2026-11-10; minty-infra sets each environment's `MINTY_WEB_URL`: `staging-my` on live's development, `dev-my` on prestaging). Every path is
 under `/api/petty-cash/v1/companies/<entity_id>/` (`api/pettyCashSettings.ts`): `GET /settings`,
 `GET /settings/xero`, `POST`/`PUT`/`DELETE /sales-methods...`, `PUT /sales-methods/order`,
 `PUT /settings/xero/mapping`, `PUT /settings/xero/account-codes`, `PUT /settings/opening`; a new contact is accounts-api's

@@ -21,7 +21,7 @@ minty-payment-request-api, through `lib/apiClient.ts` `paymentRequestFetch` (the
 bearer, `X-Entity-Id` naming the company - its door, `core/auth.py`, reads the header and needs a
 role there). `PAYMENT_REQUEST_API_URL` (`lib/env.ts`; local `http://localhost:8020`), and the API
 must list the hub in its CORS origins (`MINTY_WEB_URL` is in its default since 2026-11-10;
-development's `CORS_ALLOWED_ORIGINS` override in minty-infra lists `dev-my`). Calls
+minty-infra sets each environment's `MINTY_WEB_URL`: `staging-my` on live's development, `dev-my` on prestaging). Calls
 (`api/paymentSettings.ts`): `GET /api/v1/auth/xero-status`,
 `GET /api/v1/entity-bill-accounts/?include_inactive=true`, `PUT /api/v1/entity-bill-accounts/{id}`
 with `{is_active}`.
