@@ -26,11 +26,7 @@ import type {
   SettingsPermissions,
   SettingsRead,
 } from "@/features/petty-cash-settings/lib/settings";
-import {
-  SAME_ADDITION_BANK,
-  type MappingKey,
-  type XeroRead,
-} from "@/features/petty-cash-settings/lib/xeroSettings";
+import { type MappingKey, type XeroRead } from "@/features/petty-cash-settings/lib/xeroSettings";
 import {
   PettyCashSettingsScreen,
   READ_ONLY,
@@ -741,8 +737,9 @@ describe("PettyCashSettingsScreen", () => {
     );
   });
 
-  it("the Cash Addition Bank Account: never the Petty Cash Account, the deposit bank allowed (2026-12-21)", async () => {
-    // a saved cash addition bank that is the Petty Cash Account's is said at once
+  it("the Cash Addition Bank Account is hidden for now: it follows the deposit bank (2026-12-22)", async () => {
+    // a saved cash addition bank apart from the deposit bank (even the Petty Cash Account's) is
+    // neither drawn nor said, and the save sends the deposit bank in its place
     let read = xero({ mapping: { ...SAVED, addition_bank: "b1" } });
     api({
       "GET /settings": () => json(settings()),
@@ -756,18 +753,18 @@ describe("PettyCashSettingsScreen", () => {
     await drawn();
     const user = userEvent.setup();
     const mapping = card("Account mapping");
-    const addition = await mapping.findByRole("combobox", { name: /cash is added from/ });
-    expect(addition).toHaveValue("Petty Cash - 090");
-    expect(mapping.getAllByText(SAME_ADDITION_BANK).length).toBeGreaterThan(0);
-    // its picker never offers the Petty Cash Account's bank; the deposit bank is fine
-    await user.click(addition);
-    expect(mapping.getAllByRole("option").map((o) => o.textContent)).toEqual(["HSBC Current091"]);
-    await user.click(mapping.getByRole("option", { name: /HSBC Current/ }));
-    expect(addition).toHaveValue("HSBC Current - 091");
-    expect(mapping.queryByText(SAME_ADDITION_BANK)).not.toBeInTheDocument();
+    await mapping.findByRole("combobox", { name: /deposit excess cash/ });
+    expect(mapping.queryByRole("combobox", { name: /cash is added from/ })).not.toBeInTheDocument();
+    expect(mapping.queryByText("Cash Addition Bank Account")).not.toBeInTheDocument();
+    expect(mapping.queryByText(/Cash Addition Bank Account can't/)).not.toBeInTheDocument();
+    const sales = mapping.getByRole("combobox", { name: /Select account code for cash sales/ });
+    await user.clear(sales);
+    await user.type(sales, "880");
+    await user.click(mapping.getByRole("option", { name: /Owner Drawings/ }));
     await user.click(mapping.getByRole("button", { name: "Save Changes" }));
     expect(await screen.findByText("Account mapping saved.")).toBeInTheDocument();
-    expect(sent("PUT /settings/xero/mapping")).toEqual([SAVED]);
+    // the deposit bank (b2) goes as the addition bank, not the stored b1
+    expect(sent("PUT /settings/xero/mapping")).toEqual([{ ...SAVED, cashsale_account: "a2" }]);
   });
 
   it("first setup: a refused Save lists what is missing; the first save stays here, saying so", async () => {
@@ -795,13 +792,13 @@ describe("PettyCashSettingsScreen", () => {
     await user.click(mapping.getByRole("button", { name: "Save Changes" }));
 
     const summary = within(mapping.getByRole("alert"));
-    expect(summary.getAllByRole("link")).toHaveLength(8);
+    // seven: the Cash Addition Bank Account is hidden for now (2026-12-22)
+    expect(summary.getAllByRole("link")).toHaveLength(7);
     expect(summary.getByRole("link", { name: "Choose the Deposit Bank Account." })).toBeVisible();
     expect(sent("PUT /settings/xero/mapping")).toEqual([]);
 
     const picks: [RegExp, RegExp][] = [
       [/deposit excess cash/, /HSBC Current/],
-      [/cash is added from/, /HSBC Current/],
       [/account code for cash sales/, /Sales/],
       [/Customer contact/, /Walk-in Customer/],
       [/Advance Payment from director/, /Owner Drawings/],
@@ -819,6 +816,7 @@ describe("PettyCashSettingsScreen", () => {
     // Like every save: the sentence shows and the page stays (owner, 2026-11-11 - it used to leave
     // for the Petty Cash dashboard, and the sentence went with the page).
     expect(await screen.findByText("Account mapping saved.")).toBeInTheDocument();
+    // never picked, the cash addition bank goes as the deposit bank (SAVED's b2)
     expect(sent("PUT /settings/xero/mapping")).toEqual([SAVED]);
     expect(
       card("Account mapping").getByRole("button", { name: "Save Changes" }),

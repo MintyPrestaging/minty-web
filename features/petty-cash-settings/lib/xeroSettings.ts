@@ -95,18 +95,7 @@ export const MAPPING_GROUPS: readonly {
       },
     ],
   },
-  // The bank a company cash addition comes from (the user, 2026-12-21): may be the deposit bank,
-  // never the Petty Cash Account. Drawn only when the API sends it.
-  {
-    title: "Cash Addition Bank Account",
-    fields: [
-      {
-        key: "addition_bank",
-        sub: "Select bank account that cash is added from",
-        placeholder: "Select a bank account",
-      },
-    ],
-  },
+  // No Cash Addition Bank Account group: hidden for now (`HIDDEN_KEYS`).
   {
     title: "Cash Sales",
     fields: [
@@ -195,11 +184,13 @@ export const NOT_PUBLISHED = "This data will not be published to Xero";
 
 export const SAME_BANK =
   "The Petty Cash Account and the Deposit Bank Account can't be the same. Choose a different one for each.";
-/** minty-petty-cash-api's sentence for the bank cash is added from (2026-12-21). */
-export const SAME_ADDITION_BANK =
-  "The Petty Cash Account and the Cash Addition Bank Account can't be the same. Choose a different one for each.";
 export const CODES_NONE = "Pick at least one account code.";
 export const CONTACT_EMPTY = "The contact's name is still empty. Type a name to create it.";
+
+/** Read and sent but not drawn: the Cash Addition Bank Account is hidden for now and follows the
+ * Deposit Bank Account (the user, 2026-12-22; `mappingBody`). Its group goes back in
+ * `MAPPING_GROUPS` to draw it again. */
+export const HIDDEN_KEYS: ReadonlySet<MappingKey> = new Set<MappingKey>(["addition_bank"]);
 
 export type Selection = Record<MappingKey, string>;
 
@@ -221,11 +212,10 @@ export function mappingChanged(mapping: MappingField[], picked: Selection): bool
   return MAPPING_KEYS.some((k) => saved[k] !== picked[k]);
 }
 
-/** The other bank field's choice is never offered (Flask's pickers left it out); the cash addition
- * bank never offers the Petty Cash Account's (it may be the deposit bank). */
+/** The other bank field's choice is never offered (Flask's pickers left it out). */
 function otherBank(key: MappingKey, picked: Selection): string | null {
   if (key === "main_bank") return picked.deposit_bank || null;
-  if (key === "deposit_bank" || key === "addition_bank") return picked.main_bank || null;
+  if (key === "deposit_bank") return picked.main_bank || null;
   return null;
 }
 
@@ -280,15 +270,12 @@ export function mappingProblems(
   const out: Partial<Record<MappingKey, string>> = {};
   if (refused) {
     for (const field of mapping)
-      if (!picked[field.key] && !field.optional) out[field.key] = `Choose the ${field.label}.`;
+      if (!picked[field.key] && !field.optional && !HIDDEN_KEYS.has(field.key))
+        out[field.key] = `Choose the ${field.label}.`;
   }
   if (picked.main_bank && picked.main_bank === picked.deposit_bank) {
     out.main_bank = SAME_BANK;
     out.deposit_bank = SAME_BANK;
-  }
-  if (picked.main_bank && picked.main_bank === picked.addition_bank) {
-    out.main_bank ??= SAME_ADDITION_BANK;
-    out.addition_bank = SAME_ADDITION_BANK;
   }
   return out;
 }
@@ -299,9 +286,10 @@ export function fieldsNamed(sentence: string, mapping: MappingField[]): MappingK
   return mapping.filter((f) => text.includes(`the ${f.label.toLowerCase()}`)).map((f) => f.key);
 }
 
-/** The PUT's body: every key, each a Xero id. */
+/** The PUT's body: every key, each a Xero id; cash is added from the deposit bank (`HIDDEN_KEYS`). */
 export function mappingBody(picked: Selection): Selection {
-  return Object.fromEntries(MAPPING_KEYS.map((k) => [k, picked[k]])) as Selection;
+  const body = Object.fromEntries(MAPPING_KEYS.map((k) => [k, picked[k]])) as Selection;
+  return { ...body, addition_bank: picked.deposit_bank };
 }
 
 /** A new contact goes into every contact picker's list (one Xero contact list), and is chosen in its own. */

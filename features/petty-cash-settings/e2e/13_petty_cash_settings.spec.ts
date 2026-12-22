@@ -794,8 +794,6 @@ test.describe("petty cash settings", () => {
     ["Select the Director or Responsible person who pays personally", 0, "Tess Tester"],
     ["Select account code to record Cash Discrepancy", 0, "Suspense - 990"],
     ["Select the Director or Responsible person for the cash difference", 0, "Tess Tester"],
-    // the bank cash is added from (2026-12-21); last here so the indices above stay
-    ["Select bank account that cash is added from", 0, "HSBC Current - 091"],
   ];
   const saveIn = (page: Page, title: string) =>
     card(page, title).getByRole("button", { name: "Save Changes" });
@@ -844,7 +842,8 @@ test.describe("petty cash settings", () => {
     ]) {
       await expect(mapping.getByRole("heading", { name: title, level: 4 })).toBeVisible();
     }
-    await expect(mapping.getByRole("combobox")).toHaveCount(9);
+    // no Cash Addition Bank Account: hidden for now, it follows the deposit bank (2026-12-22)
+    await expect(mapping.getByRole("combobox")).toHaveCount(8);
     for (const [sub, nth, value] of PICKERS)
       await expect(picker(page, sub, nth)).toHaveValue(value);
     await expect(picker(page, PICKERS[0][0])).toHaveAttribute("aria-required", "true");
@@ -951,7 +950,7 @@ test.describe("petty cash settings", () => {
     await saveIn(page, MAPPING).click();
     const summary = mapping.getByRole("alert");
     await expect(summary).toBeFocused();
-    await expect(summary.getByRole("link")).toHaveCount(8);
+    await expect(summary.getByRole("link")).toHaveCount(7);
     await expect(
       summary.getByRole("link", { name: "Choose the Deposit Bank Account." }),
     ).toBeVisible();
@@ -968,7 +967,6 @@ test.describe("petty cash settings", () => {
     await pickFrom(page, PICKERS[4][0], /Owner Drawings/);
     await pickFrom(page, PICKERS[5][0], /Tess Tester/);
     await pickFrom(page, PICKERS[6][0], /Suspense/);
-    await pickFrom(page, PICKERS[8][0], /HSBC Current/);
     // one left: focus goes to it with its sentence, no summary
     await saveIn(page, MAPPING).click();
     await expect(mapping.getByRole("alert")).toHaveCount(0);
