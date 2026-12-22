@@ -25,6 +25,7 @@
  */
 
 import { isTermsOwed } from "@minty/shared/termsOwed";
+import { noteFailure, tabSessionId, uuid } from "@minty/shared/tracker";
 
 import { getAuth } from "@/lib/auth";
 import { env } from "@/lib/env";
@@ -35,12 +36,20 @@ import { termsRefused } from "@/lib/termsRefused";
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
+  /** The `X-Request-ID` the refused call was sent with (ui_event, 2026-12-22). */
+  readonly requestId: string | null;
 
-  constructor(status: number, message: string, body: unknown = null) {
+  constructor(
+    status: number,
+    message: string,
+    body: unknown = null,
+    requestId: string | null = null,
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.body = body;
+    this.requestId = requestId;
   }
 }
 
@@ -131,12 +140,23 @@ async function request(
   if (auth?.token) headers.set("Authorization", `Bearer ${auth.token}`);
   if (entityId) headers.set("X-Entity-Id", entityId);
   if (json !== undefined) headers.set("Content-Type", "application/json");
+  // A fresh id per call and this tab's session (ui_event, 2026-12-22): the API's error row
+  // carries both, and a failure is noted so the error toast it causes names it (`noteFailure`).
+  const requestId = uuid();
+  headers.set("X-Request-ID", requestId);
+  headers.set("X-Minty-Session", tabSessionId());
 
-  const res = await fetch(`${backend.base}${withQuery(path, query)}`, {
-    ...rest,
-    headers,
-    body: form ?? (json === undefined ? undefined : JSON.stringify(json)),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${backend.base}${withQuery(path, query)}`, {
+      ...rest,
+      headers,
+      body: form ?? (json === undefined ? undefined : JSON.stringify(json)),
+    });
+  } catch (dropped) {
+    noteFailure(dropped);
+    throw dropped;
+  }
 
   if (res.status === 401) {
     // The sign-in behind the token has ended (`reason: session_expired`, 2026-11-19): say so and
@@ -150,7 +170,14 @@ async function request(
   if (!res.ok) {
     const body = await readBody(res);
     if (isTermsOwed(res.status, body)) termsRefused();
-    throw new ApiError(res.status, errorSentence(body) ?? HOUSE_FALLBACK, body);
+    const refused = new ApiError(
+      res.status,
+      errorSentence(body) ?? HOUSE_FALLBACK,
+      body,
+      requestId,
+    );
+    noteFailure(refused);
+    throw refused;
   }
   return res;
 }

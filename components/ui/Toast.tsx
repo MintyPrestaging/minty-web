@@ -10,6 +10,7 @@
  * announced to screen readers through the live region.
  */
 
+import { trackErrorToast } from "@minty/shared/tracker";
 import {
   createContext,
   useCallback,
@@ -49,6 +50,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const showToast = useCallback(
     (message: string, type: ToastType = "info") => {
+      if (type === "error") trackErrorToast();
       const id = nextId.current++;
       setItems((all) => [...all, { id, message, type }]);
       window.setTimeout(() => dismiss(id), DEFAULT_DURATION_MS);
