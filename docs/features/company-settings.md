@@ -299,7 +299,7 @@ on is a real disconnect of another company and that is asked for:
   because the refused attempt's grant was handed back to Xero.
 - **No permission there, or not development** → no _Move it here_ (Flask sends `can_move`
   true only when `APP_ENV=development`, and refuses the release elsewhere; owner, 2026-11-03;
-  development is local only since 2026-12-22 - staging-* and dev-* never offer it),
+  development is local only since 2026-12-22 - the hosted dev-* never offers it),
   only "disconnect it from <company> first, then connect again" and _Close_.
 - _**Go back**_ and Escape change nothing, on either company.
 
