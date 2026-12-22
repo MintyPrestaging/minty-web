@@ -36,6 +36,7 @@ export const env = {
 
 /**
  * `APP_ENV=development` - the one switch for every development-only feature (owner, 2026-11-20):
- * the dev-* hub and a local `npm run dev` (.env.local). Anything else is production.
+ * a local `npm run dev` (.env.local) only. The hosted staging-* and dev-* hubs build with
+ * `APP_ENV=staging` (the user, 2026-12-22); staging and production show no development-only feature.
  */
 export const IS_DEVELOPMENT = (process.env.APP_ENV ?? "").trim().toLowerCase() === "development";
