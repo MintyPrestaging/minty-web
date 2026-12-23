@@ -103,3 +103,19 @@ describe("paymentRequestFetch", () => {
     ).rejects.toMatchObject({ status: 403, message: "You can't change these settings." });
   });
 });
+
+describe("ui_event (2026-12-22)", () => {
+  it("every call carries a fresh request id and the tab's session; a refusal names its id", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { ok: true }));
+    fetchMock.mockResolvedValueOnce(answer(409, { error: "That name is taken." }));
+    await pettyCashFetch("/api/petty-cash/v1/companies/e1/sales-methods");
+    const refused = await pettyCashFetch("/api/petty-cash/v1/companies/e1/sales-methods").catch(
+      (e: unknown) => e,
+    );
+    const [first, second] = fetchMock.mock.calls.map(([, init]) => new Headers(init?.headers));
+    expect(first.get("X-Request-ID")).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second.get("X-Request-ID")).not.toBe(first.get("X-Request-ID"));
+    expect(first.get("X-Minty-Session")).toBe(second.get("X-Minty-Session"));
+    expect(refused).toMatchObject({ status: 409, requestId: second.get("X-Request-ID") });
+  });
+});

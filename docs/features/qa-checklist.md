@@ -99,6 +99,10 @@ run" below).
 - [ ] Attempting to remove the payer, the last admin, or a pending handover's nominee is refused
       in Flask's own words — try each of the three.
 - [ ] The "Subscriber" tag appears only on the one person whose card actually pays.
+- [ ] As a cashier: the Users tab shows, with the members and the view-only notice - no Invite, no
+      role select or Remove, no Invitations card.
+- [ ] As a customer: no one on `@oliveandvinehk.com` / `@dailyminty.com` is listed, except the
+      entity's subscriber when that is one of them.
 - [ ] View page source / inspect a member's address field — it must render as plain text, never
       as `innerHTML` (the Jinja-tab bug that let an invited address run script).
 - [ ] Invite with a non-English-character email is refused (`lib/emailInput.ts`); first name,
@@ -269,10 +273,13 @@ pettycashv3.entity_module_subscription WHERE entity_id = '<id>';` — a confirme
 
 ## Manage Subscriptions list (`subscriptions.md` §10-§13)
 
-- [ ] A company with every module past due appears under "Suspended Subscriptions"; a company
-      with one suspended module and one active/trialing module, or whose paid modules have ended,
-      stays in the main list. An ended or past-due paid module's cell (past due: the user,
-      2026-12-14, in either section) reads "Suspended" over an _Activate_
+- [ ] A company with every module past due or suspended (ended for non-payment; the user,
+      2026-12-22) appears under "Suspended Subscriptions", and the "Payment failed" banner
+      shows - on the list and on the company's Module & Subscription page; a company with one
+      such module and one active/trialing module, or whose paid modules ended by its own
+      cancellation ("Cancelled", no banner), stays in the main list. An ended or past-due paid
+      module's cell (past due: the user, 2026-12-14, in either section) reads "Suspended" (a
+      cancellation: "Cancelled") over an _Activate_
       button, which opens its row with that module ticked ("Reactivate"); an expired trial's reads
       "Trial Expired" over the same button. No cell says "Subscribe" (the user, 2026-12-12).
 - [ ] The ⋮ menu shows exactly: _Request transfer_ unless a module is cancelling; _Cancel

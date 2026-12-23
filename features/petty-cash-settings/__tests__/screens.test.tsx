@@ -26,7 +26,7 @@ import type {
   SettingsPermissions,
   SettingsRead,
 } from "@/features/petty-cash-settings/lib/settings";
-import type { MappingKey, XeroRead } from "@/features/petty-cash-settings/lib/xeroSettings";
+import { type MappingKey, type XeroRead } from "@/features/petty-cash-settings/lib/xeroSettings";
 import {
   PettyCashSettingsScreen,
   READ_ONLY,
@@ -157,6 +157,7 @@ function settings(over: Partial<SettingsRead> = {}): SettingsRead {
 const KEYS: MappingKey[] = [
   "main_bank",
   "deposit_bank",
+  "addition_bank",
   "cashsale_account",
   "cashsale_contact",
   "owners_account",
@@ -167,6 +168,7 @@ const KEYS: MappingKey[] = [
 const LABELS: Record<MappingKey, string> = {
   main_bank: "Petty Cash Account",
   deposit_bank: "Deposit Bank Account",
+  addition_bank: "Cash Addition Bank Account",
   cashsale_account: "Cash Sales account code",
   cashsale_contact: "Cash Sales contact",
   owners_account: "Director Personal Account code",
@@ -191,6 +193,8 @@ const CONTACTS = [
 const SAVED: Record<MappingKey, string | null> = {
   main_bank: "b1",
   deposit_bank: "b2",
+  // cash may be added from the bank it is deposited into (2026-12-21)
+  addition_bank: "b2",
   cashsale_account: "a1",
   cashsale_contact: "c1",
   owners_account: "a2",
@@ -733,6 +737,36 @@ describe("PettyCashSettingsScreen", () => {
     );
   });
 
+  it("the Cash Addition Bank Account is hidden for now: it follows the deposit bank (2026-12-22)", async () => {
+    // a saved cash addition bank apart from the deposit bank (even the Petty Cash Account's) is
+    // neither drawn nor said, and the save sends the deposit bank in its place
+    let read = xero({ mapping: { ...SAVED, addition_bank: "b1" } });
+    api({
+      "GET /settings": () => json(settings()),
+      "GET /settings/xero": () => json(read),
+      "PUT /settings/xero/mapping": (body) => {
+        read = xero({ mapping: body as Record<MappingKey, string> });
+        return json({ ...read, message: "Account mapping saved.", first_save: false });
+      },
+    });
+    show();
+    await drawn();
+    const user = userEvent.setup();
+    const mapping = card("Account mapping");
+    await mapping.findByRole("combobox", { name: /deposit excess cash/ });
+    expect(mapping.queryByRole("combobox", { name: /cash is added from/ })).not.toBeInTheDocument();
+    expect(mapping.queryByText("Cash Addition Bank Account")).not.toBeInTheDocument();
+    expect(mapping.queryByText(/Cash Addition Bank Account can't/)).not.toBeInTheDocument();
+    const sales = mapping.getByRole("combobox", { name: /Select account code for cash sales/ });
+    await user.clear(sales);
+    await user.type(sales, "880");
+    await user.click(mapping.getByRole("option", { name: /Owner Drawings/ }));
+    await user.click(mapping.getByRole("button", { name: "Save Changes" }));
+    expect(await screen.findByText("Account mapping saved.")).toBeInTheDocument();
+    // the deposit bank (b2) goes as the addition bank, not the stored b1
+    expect(sent("PUT /settings/xero/mapping")).toEqual([{ ...SAVED, cashsale_account: "a2" }]);
+  });
+
   it("first setup: a refused Save lists what is missing; the first save stays here, saying so", async () => {
     const empty = Object.fromEntries(KEYS.map((k) => [k, null])) as Record<MappingKey, null>;
     api({
@@ -758,6 +792,7 @@ describe("PettyCashSettingsScreen", () => {
     await user.click(mapping.getByRole("button", { name: "Save Changes" }));
 
     const summary = within(mapping.getByRole("alert"));
+    // seven: the Cash Addition Bank Account is hidden for now (2026-12-22)
     expect(summary.getAllByRole("link")).toHaveLength(7);
     expect(summary.getByRole("link", { name: "Choose the Deposit Bank Account." })).toBeVisible();
     expect(sent("PUT /settings/xero/mapping")).toEqual([]);
@@ -781,6 +816,7 @@ describe("PettyCashSettingsScreen", () => {
     // Like every save: the sentence shows and the page stays (owner, 2026-11-11 - it used to leave
     // for the Petty Cash dashboard, and the sentence went with the page).
     expect(await screen.findByText("Account mapping saved.")).toBeInTheDocument();
+    // never picked, the cash addition bank goes as the deposit bank (SAVED's b2)
     expect(sent("PUT /settings/xero/mapping")).toEqual([SAVED]);
     expect(
       card("Account mapping").getByRole("button", { name: "Save Changes" }),
@@ -1171,8 +1207,9 @@ describe("PettyCashSettingsScreen - each sales account's code", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("offers the two codes, optional, and sends the one picked", async () => {
-    const read = xero();
+  /** A read with the two codes after Cash Sales', neither picked. */
+  function withSaleCodes(over: Partial<XeroRead> = {}): XeroRead {
+    const read = { ...xero(), ...over };
     const at = read.mapping!.findIndex((f) => f.key === "cashsale_account") + 1;
     const codeField = (key: MappingKey, label: string) => ({
       key,
@@ -1188,6 +1225,60 @@ describe("PettyCashSettingsScreen - each sales account's code", () => {
       codeField("electronicsale_account", "Electronic Payment sales account code"),
       codeField("deliverysale_account", "Delivery sales account code"),
     );
+    return read;
+  }
+
+  // the user, 2026-12-21: Electronic and Delivery sales are not published to Xero; said under each
+  // picker for a Xero company, a code picked or not ("dont make it go away"), and (2026-12-22) in
+  // words of its own, still while Xero is disconnected for a while
+  const ELECTRONIC_NOTE = "Electronic payment sales stay in Minty and are not published to Xero.";
+  const DELIVERY_NOTE = "Delivery sales stay in Minty and are not published to Xero.";
+
+  it.each([
+    ["connected", {}],
+    ["with Xero disconnected for now", { live: false }],
+  ])(
+    "says under each code that its sales are not published to Xero, %s, a code picked or not",
+    async (_, over) => {
+      api({
+        "GET /settings": () => json(settings()),
+        "GET /settings/xero": () => json(withSaleCodes(over)),
+      });
+      show();
+      await drawn();
+      const mapping = card("Account mapping");
+      const electronic = await mapping.findByRole("combobox", {
+        name: /Select account code for electronic payment sales/,
+      });
+      const delivery = mapping.getByRole("combobox", {
+        name: /Select account code for delivery sales/,
+      });
+      expect(electronic).toHaveAccessibleDescription(ELECTRONIC_NOTE);
+      expect(delivery).toHaveAccessibleDescription(DELIVERY_NOTE);
+      const user = userEvent.setup();
+      await user.click(electronic);
+      await user.click(mapping.getByRole("option", { name: /Sales/ }));
+      expect(mapping.getByText(ELECTRONIC_NOTE)).toBeInTheDocument();
+      expect(mapping.getByText(DELIVERY_NOTE)).toBeInTheDocument();
+    },
+  );
+
+  it("says nothing of Xero for a company keeping its books in Minty", async () => {
+    api({
+      "GET /settings": () => json(settings()),
+      "GET /settings/xero": () => json(withSaleCodes({ minty: true })),
+    });
+    show();
+    await drawn();
+    const mapping = card("Account mapping");
+    await mapping.findByRole("combobox", {
+      name: /Select account code for electronic payment sales/,
+    });
+    expect(mapping.queryByText(/not published to Xero/)).toBeNull();
+  });
+
+  it("offers the two codes, optional, and sends the one picked", async () => {
+    const read = withSaleCodes();
     api({
       "GET /settings": () => json(settings()),
       "GET /settings/xero": () => json(read),

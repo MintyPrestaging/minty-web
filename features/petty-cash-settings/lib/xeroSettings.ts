@@ -11,6 +11,7 @@
 export type MappingKey =
   | "main_bank"
   | "deposit_bank"
+  | "addition_bank"
   | "cashsale_account"
   | "electronicsale_account"
   | "deliverysale_account"
@@ -26,6 +27,7 @@ export type MappingKey =
 export const MAPPING_KEYS: readonly MappingKey[] = [
   "main_bank",
   "deposit_bank",
+  "addition_bank",
   "cashsale_account",
   "electronicsale_account",
   "deliverysale_account",
@@ -93,6 +95,7 @@ export const MAPPING_GROUPS: readonly {
       },
     ],
   },
+  // No Cash Addition Bank Account group: hidden for now (`HIDDEN_KEYS`).
   {
     title: "Cash Sales",
     fields: [
@@ -103,8 +106,9 @@ export const MAPPING_GROUPS: readonly {
       },
     ],
   },
-  // Each sales account has its own code (owner, 2026-11-17: "each sales should be tied"): the day's
-  // sales invoice in Xero gets a line for each. Optional; drawn only while that account is ticked.
+  // Each sales account has its own code (owner, 2026-11-17: "each sales should be tied"). Optional;
+  // drawn only while that account is ticked. Not published to Xero (the user, 2026-12-21): the day's
+  // sales invoice has Cash Sales only, and `NOT_PUBLISHED` says so under each for a Xero company.
   {
     title: "Electronic Payment Sales",
     fields: [
@@ -169,10 +173,25 @@ export const MAPPING_GROUPS: readonly {
   },
 ];
 
+/**
+ * Electronic Payment Sales' and Delivery Sales' codes are kept, but their sales are not published to
+ * Xero (the user, 2026-12-21; minty-petty-cash-api `sales_lines`). The sentence said under each, for
+ * a Xero company - connected or disconnected for now - a code picked or not (2026-12-22).
+ */
+export const NOT_PUBLISHED: Partial<Record<MappingKey, string>> = {
+  electronicsale_account: "Electronic payment sales stay in Minty and are not published to Xero.",
+  deliverysale_account: "Delivery sales stay in Minty and are not published to Xero.",
+};
+
 export const SAME_BANK =
   "The Petty Cash Account and the Deposit Bank Account can't be the same. Choose a different one for each.";
 export const CODES_NONE = "Pick at least one account code.";
 export const CONTACT_EMPTY = "The contact's name is still empty. Type a name to create it.";
+
+/** Read and sent but not drawn: the Cash Addition Bank Account is hidden for now and follows the
+ * Deposit Bank Account (the user, 2026-12-22; `mappingBody`). Its group goes back in
+ * `MAPPING_GROUPS` to draw it again. */
+export const HIDDEN_KEYS: ReadonlySet<MappingKey> = new Set<MappingKey>(["addition_bank"]);
 
 export type Selection = Record<MappingKey, string>;
 
@@ -252,7 +271,8 @@ export function mappingProblems(
   const out: Partial<Record<MappingKey, string>> = {};
   if (refused) {
     for (const field of mapping)
-      if (!picked[field.key] && !field.optional) out[field.key] = `Choose the ${field.label}.`;
+      if (!picked[field.key] && !field.optional && !HIDDEN_KEYS.has(field.key))
+        out[field.key] = `Choose the ${field.label}.`;
   }
   if (picked.main_bank && picked.main_bank === picked.deposit_bank) {
     out.main_bank = SAME_BANK;
@@ -267,9 +287,10 @@ export function fieldsNamed(sentence: string, mapping: MappingField[]): MappingK
   return mapping.filter((f) => text.includes(`the ${f.label.toLowerCase()}`)).map((f) => f.key);
 }
 
-/** The PUT's body: the eight keys, each a Xero id. */
+/** The PUT's body: every key, each a Xero id; cash is added from the deposit bank (`HIDDEN_KEYS`). */
 export function mappingBody(picked: Selection): Selection {
-  return Object.fromEntries(MAPPING_KEYS.map((k) => [k, picked[k]])) as Selection;
+  const body = Object.fromEntries(MAPPING_KEYS.map((k) => [k, picked[k]])) as Selection;
+  return { ...body, addition_bank: picked.deposit_bank };
 }
 
 /** A new contact goes into every contact picker's list (one Xero contact list), and is chosen in its own. */

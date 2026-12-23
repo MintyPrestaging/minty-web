@@ -360,6 +360,52 @@ describe("ManageSubscriptionsScreen", { timeout: 30_000 }, () => {
     expect(screen.queryByRole("heading", { name: /^Suspended Subscriptions/ })).toBeNull();
   });
 
+  // Suspended for non-payment (the user, 2026-12-22): as past due - the Suspended section and
+  // the Payment failed banner. A cancellation that ran out stays in the main list, no banner.
+  it("a suspended entity sits under Suspended Subscriptions with the banner; a cancelled one does not", async () => {
+    const ended = (i: number, suspended: boolean) => ({
+      ...ENTITIES[i],
+      modules: ENTITIES[i].modules.map((m) => ({
+        ...m,
+        status: "ended" as const,
+        status_label: "suspended",
+        date_label: suspended ? "Suspended" : "Cancelled",
+        date: null,
+        date_iso: null,
+        suspended,
+      })),
+    });
+    await show(subscriptionsPage([ended(0, false), ended(1, true)]));
+    expect(
+      screen.getByRole("heading", { name: "Active Subscriptions (1 entity)" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Suspended Subscriptions (1 entity)" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Payment failed.");
+  });
+
+  it("only cancellations that ran out: no Suspended section, no banner", async () => {
+    const cancelled = {
+      ...ENTITIES[0],
+      modules: ENTITIES[0].modules.map((m) => ({
+        ...m,
+        status: "ended" as const,
+        status_label: "suspended",
+        date_label: "Cancelled",
+        date: null,
+        date_iso: null,
+        suspended: false,
+      })),
+    };
+    await show(subscriptionsPage([cancelled]));
+    expect(
+      screen.getByRole("heading", { name: "Active Subscriptions (1 entity)" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^Suspended Subscriptions/ })).toBeNull();
+    expect(screen.queryByText("Payment failed.", { exact: false })).toBeNull();
+  });
+
   it("the ⋮ menu has the shape the row's states call for", async () => {
     await show(subscriptionsPage());
 

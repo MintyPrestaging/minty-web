@@ -14,6 +14,10 @@ is the whole screen (the layout, below).
   Terms gate takes it (`authentication.md`), and since 2026-10-12 the document it shows is this
   app's too ([legal.md](legal.md)). Always, since phase 2 (2026-10-05): the
   `MINTY_WEB_HUB` switch and Flask's own list are gone.
+- **After accepting an invitation (owner, 2026-12-16).** accounts-api's code and Xero sign-ins
+  land every accepted invitation here (`/entity` → this list), whatever the company's modules or
+  the person's role; the new company's card is in the first read and routes on from there. An
+  invitation sent with a subscription transfer lands on the incoming requests instead.
 - **From this app.** The side menu's _Select Entity_, the portal overview's _Back to the entity
   dashboard_ when no company is in the cookie, the empty Manage Subscriptions list and `mintyEntryUrl`'s fallback all
   lead here (`HUB_PATHS.entities`).
@@ -75,7 +79,7 @@ the company's link is its name, whose `::after` covers the whole card (a "stretc
 Xero badge and no last-opened clock since 2026-12-08 (owner):** that history is to move to the
 company's user settings or a user log history (known-gaps); accounts-api still sends
 `last_accessed_at`/`_by` and `xero_org_name`. **In development both stay (the user, 2026-12-11):**
-with `APP_ENV=development` (the dev-* hub and a local `npm run dev`; `lib/env.ts`'s `IS_DEVELOPMENT`,
+with `APP_ENV=development` (a local `npm run dev` only; the hosted dev-* hub builds with `APP_ENV=staging` since 2026-12-22, the user; `lib/env.ts`'s `IS_DEVELOPMENT`,
 inlined through `next.config.ts`'s `env`) every row draws, after its module badges, the Xero mark
 (a connected company only; its organisation on hover) and the last-opened clock (when and by whom
 on hover; grey "Not opened yet" without one) - `EntityListDev.test.tsx`. **The card's layout (owner, 2026-11-16):** one row -
@@ -86,7 +90,7 @@ the chevron lower right.
 the setup (its subscriber) or a superuser may open it. accounts-api says so per row
 (`can_set_up: false`, `lib/entityRows.isLockedSetup`), and the card is drawn with no link and no
 chevron, with "You can open it once its setup is finished. For updates, contact <name>, <address>." under the name (2026-12-10: the address is the subscriber's email, else their username; an email is a mailto link, `setupContact`; `LockedSetupCard`, `setupLockedHint`; accounts-api's `setup_contact`, the second sentence left out when it sends none). An
-invitee accepted into such a company lands on this list, never in the wizard. An older API that
+invitee accepted into such a company lands on this list like every invitee, never in the wizard. An older API that
 sends no `can_set_up` leaves the row a link.
 CSS alone (the row wraps in reverse, so the badges are what moves, and they move up). Search is Flask's: case-insensitive, anywhere in the name. The "+" and the empty
 state's _Create Entity_ go to Minty's `/entity/create` (the onboarding wizard).
@@ -95,6 +99,37 @@ state's _Create Entity_ go to Minty's `/entity/create` (the onboarding wizard).
 (`lib/mintyEntry.ts::mintyEnterCompanyUrl`): `/enter` goes on with the accounts-api session (or
 signs the person in first - no token in the address since gap 4, 2026-11-09), and the module selector checks the membership, records the visit (`last_accessed_at`, and the person's own `entity_view` for Last viewed) and picks
 the module (or resumes the wizard for a company still in onboarding).
+
+## The trial-ending reminder (owner, 2026-12-21)
+
+A pop-up over the list, reminding people of a company on a free trial to add a card and activate
+before it ends (`components/TrialReminderDialog.tsx` on `ConfirmDialog`, the hourglass; words in
+`lib/trialReminder.ts`). **minty-subscription-api decides which companies and when**
+(`api/trialReminder.ts` → `GET /api/me/subscriptions/trial-reminder`, read once after the list's
+first read): a running trial that will not convert (not activated - a card alone does not count),
+at its checkpoints **D-7, D-3 and D-1** counted on the company's calendar; the person's own
+companies where they are the **subscriber** (whatever their role) or **accountant and up** -
+cashiers and shop managers never see it, nor do Minty's own people. The email at the same
+checkpoints goes to the subscriber only (subscription-api's `notify-trial-ending`).
+
+- **Title:** "Your free trial ends on 4 Jan" (the companies' shared end), or "Your free trials are
+  ending" when their dates differ. **Body:** "From 4 January 2027, your Minty subscription will move
+  to a paid plan." / "To keep using Minty without interruption, please add a payment card and
+  activate your subscription." (Jayden's copy, 2026-12-21).
+- **One company, the person its subscriber:** the company under the title, **Add a card** (Manage
+  subscriptions with it in view, `/subscription/subscriptions?entity=<id>`) and **Remind me later**.
+- **One company, someone else its subscriber:** "Please ask <subscriber> to add a card and activate
+  the subscription for <company>." and **Got it** alone - only the subscriber may add the card.
+- **Several companies:** one list, each with its end date when they differ, an **Add a card** link
+  on the person's own and whom to ask on the others; below it **Remind me later** when any company
+  is theirs, else **Got it**.
+- **Closed on the server, per checkpoint:** every way out (Add a card included) sends the listed
+  companies to `POST /api/me/subscriptions/trial-reminder/dismiss`; the server keeps one
+  `notice_dismissal` row per person and checkpoint, so it stays closed on every device until the next
+  checkpoint (or a later trial). A refused close is said in a toast. A hand-over modal
+  (`NoticeDialog`) goes first; a superuser's Refresh never reopens it.
+- Dev fixtures: `?fixture=TRIAL_REMINDER`, `TRIAL_REMINDER_ASK`, `TRIAL_REMINDERS` (the list plus
+  `REMINDER_FIXTURES`' companies; closing one tells the server nothing).
 
 ## AI allowances (2026-11-18, a list mode since 2026-11-19)
 

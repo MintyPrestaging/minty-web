@@ -13,6 +13,7 @@ import { env } from "@/lib/env";
 import { withReturnOrigin } from "@/lib/handoff";
 import { fetchLegalDocument } from "@/lib/legal/client";
 import { PRIVACY, TERMS, type LegalDocumentBody } from "@minty/shared/legal";
+import { noteFailure, tabSessionId, uuid } from "@minty/shared/tracker";
 
 import type { ConfirmContext } from "@/features/auth/lib/handover";
 
@@ -21,6 +22,9 @@ const UNREACHABLE = "I couldn't reach the server. Mind trying again?";
 type FlaskAnswer = { status?: string; message?: string; error?: string; [key: string]: unknown };
 
 async function call(path: string, init: RequestInit = {}): Promise<FlaskAnswer> {
+  // A fresh id per call and this tab's session (ui_event, 2026-12-22): a failure is noted so the
+  // error it causes names it (`noteFailure`).
+  const requestId = uuid();
   let res: Response;
   try {
     res = await fetch(`${env.ACCOUNTS_API_URL}${path}`, {
@@ -29,10 +33,13 @@ async function call(path: string, init: RequestInit = {}): Promise<FlaskAnswer> 
       headers: {
         Accept: "application/json",
         ...(init.body ? { "Content-Type": "application/json" } : {}),
+        "X-Request-ID": requestId,
+        "X-Minty-Session": tabSessionId(),
       },
     });
   } catch (err) {
     console.error(`[sign-in] ${path} could not be reached`, err);
+    noteFailure(err);
     throw new ApiError(0, UNREACHABLE);
   }
   let body: FlaskAnswer = {};
@@ -48,7 +55,9 @@ async function call(path: string, init: RequestInit = {}): Promise<FlaskAnswer> 
         : typeof body.error === "string"
           ? body.error
           : "";
-    throw new ApiError(res.status, sentence || HOUSE_FALLBACK, body);
+    const refused = new ApiError(res.status, sentence || HOUSE_FALLBACK, body, requestId);
+    noteFailure(refused);
+    throw refused;
   }
   return body;
 }

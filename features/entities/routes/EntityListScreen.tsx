@@ -33,6 +33,9 @@
  *
  * Sort by (owner, 2026-12-08; beside Create entity since 2026-12-09): Last viewed (the
  * person's own visits; the default), Created date, A - Z, Z - A - remembered in this browser.
+ *
+ * The trial-ending reminder (owner, 2026-12-21): add a card and activate before the free trial
+ * ends - at D-7, D-3 and D-1, after any hand-over modal (`components/TrialReminderDialog.tsx`).
  */
 
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -40,6 +43,7 @@ import { NoticeDialog } from "@/components/ui/NoticeDialog";
 
 import { AiGrantDialog } from "@/features/entities/components/AiGrantDialog";
 import { EntityCard } from "@/features/entities/components/EntityCard";
+import { TrialReminderDialog } from "@/features/entities/components/TrialReminderDialog";
 import {
   AddEntityButton,
   ArchivedFilterSwitch,
@@ -196,6 +200,13 @@ export function EntityListScreen(args: UseEntityListArgs) {
       ) : null}
       {list.dialogNotice ? (
         <NoticeDialog message={list.dialogNotice} onClose={list.dismissDialogNotice} />
+      ) : null}
+      {list.trialReminder ? (
+        <TrialReminderDialog
+          companies={list.trialReminder}
+          onAddCard={list.addCard}
+          onClose={list.closeTrialReminder}
+        />
       ) : null}
     </div>
   );

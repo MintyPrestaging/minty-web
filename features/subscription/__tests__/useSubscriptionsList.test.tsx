@@ -280,6 +280,46 @@ describe("useSubscriptionsList", () => {
     );
   });
 
+  // Suspended for non-payment counts as a failed payment, as past due does (the user,
+  // 2026-12-22); a cancellation that ran out does not.
+  function ended(entity: PortalEntity, suspended: boolean): PortalEntity {
+    return {
+      ...entity,
+      modules: entity.modules.map((m) => ({
+        ...m,
+        status: "ended" as const,
+        status_label: "suspended",
+        date_label: suspended ? "Suspended" : "Cancelled",
+        date: null,
+        date_iso: null,
+        suspended,
+      })),
+    };
+  }
+
+  it("a suspended entity is a failed payment: its own section, the banner, its account", async () => {
+    const [cancelled, suspended] = [ended(ENTITIES[0], false), ended(ENTITIES[1], true)];
+    serve(fetchMock, [subscriptionsPage([cancelled, suspended])], []);
+    const { result } = renderHook(() => useSubscriptionsList({ today: TODAY }), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    expect(result.current.suspended.map((r) => r.entity.entity_id)).toEqual([suspended.entity_id]);
+    expect(result.current.active.map((r) => r.entity.entity_id)).toEqual([cancelled.entity_id]);
+    expect(result.current.paymentFailed).toBe(true);
+    act(() => result.current.updatePaymentMethod());
+    expect(push).toHaveBeenLastCalledWith(`/subscription/billing?entity=${suspended.entity_id}`);
+  });
+
+  it("a cancellation that ran out is not a failed payment: main list, no banner", async () => {
+    serve(fetchMock, [subscriptionsPage([ended(ENTITIES[0], false)])], []);
+    const { result } = renderHook(() => useSubscriptionsList({ today: TODAY }), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    expect(result.current.suspended).toEqual([]);
+    expect(result.current.active).toHaveLength(1);
+    expect(result.current.paymentFailed).toBe(false);
+  });
+
   it("the seams land where the design points", async () => {
     serve(fetchMock, [subscriptionsPage()], INCOMING_TRANSFERS);
     const { result } = renderHook(() => useSubscriptionsList({ today: TODAY }), { wrapper });
@@ -870,13 +910,13 @@ describe("useSubscriptionsList", () => {
   });
 
   // An ended paid module (owner, 2026-12-12): the quote first, read only; its Confirm opens
-  // Billing Accounts, whose Confirm charges ONE invoice - the unpaid days and the new period.
+  // Billing Accounts, whose Confirm charges what the quote names (the owner, 2026-12-21).
   const QUOTE = {
     codes: ["PETTY_CASH"],
     currency: "HKD",
     lines: [
       {
-        kind: "unpaid_days",
+        kind: "failed_period",
         product: "Petty Cash",
         period_start: "2027-01-15T00:00:00+00:00",
         period_end: "2027-01-30T00:00:00+00:00",
@@ -944,32 +984,6 @@ describe("useSubscriptionsList", () => {
       ["reactivate", { codes: ["PETTY_CASH"], confirm: true }],
     ]);
     confirmCelebration(result, "reactivate");
-  });
-
-  it("a cancellation owing unpaid days: Resume quotes first, then charges ONE reactivate - never renew", async () => {
-    const posts = serveChange(fetchMock, "RT51", {
-      "reactivate-quote": { status: 200, body: QUOTE },
-      reactivate: { status: 200, body: { ok: true, reactivated: ["PETTY_CASH"], charged: QUOTE } },
-    });
-    const e = ENTITIES[0];
-    const { result } = renderHook(
-      () => useSubscriptionsList({ today: TODAY, focusEntityId: e.entity_id }),
-      { wrapper },
-    );
-    await waitFor(() => expect(result.current.summary.status).toBe("ready"));
-    act(() => result.current.summary.toggleTick("PETTY_CASH"));
-    expect(result.current.summary.view?.pendingChange?.seam).toBe("reactivate_ended");
-    await act(async () => {
-      result.current.confirmChange(e, result.current.summary.view!.pendingChange!);
-    });
-    await waitFor(() => expect(result.current.changePrompt?.modal.kind).toBe("reactivate_quote"));
-    expect(posts.map((p) => p.action)).toEqual(["reactivate-quote"]);
-    await act(async () => {
-      await result.current.applyChangePrompt();
-    });
-    await waitFor(() => expect(result.current.accountStep).not.toBeNull());
-    await act(() => result.current.confirmAccount(result.current.accountStep!.picked!));
-    expect(posts.map((p) => p.action)).toEqual(["reactivate-quote", MOVE, "reactivate"]);
   });
 
   it("an ended paid module: a declined card asks to try again and celebrates nothing", async () => {

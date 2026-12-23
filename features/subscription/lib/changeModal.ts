@@ -360,15 +360,16 @@ export function buildChangeModal(page: ModulePage, codes: ModuleCode[]): ChangeM
 }
 
 const QUOTE_LINE: Record<ReactivationLine["kind"], string> = {
-  unpaid_days: "Unpaid days",
+  failed_period: "Suspended period",
   new_period: "New period",
   credit: "Credit",
 };
 
 /**
  * What reactivating ended paid modules charges, asked BEFORE the Billing Accounts sheet: one
- * paragraph per invoice line ("Unpaid days: 15 January 2027 to 30 January 2027 - HKD 135.48"),
- * the total charged today, and the next billing date, which does not move. Billed amounts keep
+ * paragraph per line ("Suspended period: 1 January 2027 to 1 February 2027 - HKD 280.00"), the
+ * total charged today, and the next billing date - which moves to today's date a month on when a
+ * new month starts today (the owner, 2026-12-21). Billed amounts keep
  * their cents (`formatMoney`). Null when the quote names no card the page has.
  */
 export function reactivationQuoteModal(
@@ -397,7 +398,7 @@ export function reactivationQuoteModal(
   });
   paragraphs.push([strong("Total today:"), plain(` ${money(quote.total_formatted)}`)]);
   const next = day(quote.next_billing_date);
-  if (next) paragraphs.push([plain(`Your next billing date stays ${next}.`)]);
+  if (next) paragraphs.push([plain(`Your next billing date is ${next}.`)]);
   const only = cards.length === 1 ? cards[0] : null;
   return {
     kind: "reactivate_quote",

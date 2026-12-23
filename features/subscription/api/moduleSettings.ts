@@ -82,16 +82,18 @@ export type ModuleCard = {
   /** What the trial-end job will do: confirmed, consent standing, and a card. */
   will_convert?: boolean;
   /**
-   * An ENDED paid module (the owner, 2026-12-12): terminated when its past-due window ran out,
-   * or when the days its own cancellation bought ran out. "Subscription Suspended", with
-   * Reactivate Subscription (`reactivateModules`). Absent from an older API.
+   * An ENDED paid module, with Reactivate Subscription (`reactivateModules`): suspended when its
+   * past-due window ran out (`suspended`), or the days its own cancellation bought ran out.
+   * Absent from an older API.
    */
   terminated?: boolean;
   /**
-   * The unpaid past-due days reactivating it will charge, in minor units (0 = none). Also set
-   * on a paid module whose cancellation is still pending: Resume then goes the quoted
-   * reactivate way (`tickOf`), paying them.
+   * Suspended for non-payment (the owner, 2026-12-21): "Subscription Suspended"; its failed month
+   * is charged on the way back. A `terminated` card without it is a cancellation that ran out:
+   * "Subscription Cancelled".
    */
+  suspended?: boolean;
+  /** Always 0 since 2026-12-21 (the unpaid-days rule is gone); still sent, no longer read. */
   arrears_owed?: number;
 };
 
@@ -278,11 +280,12 @@ export function activateSubscription(
   });
 }
 
-// ---- reactivating an ended paid module (the owner, 2026-12-12) ------------------------------
+// ---- reactivating an ended paid module (the owner, 2026-12-21) ------------------------------
 
-/** One line of the reactivation invoice: the unpaid days, or the new period (or a credit). */
+/** One line of what reactivating charges: the suspended (failed) month in full, or the new
+ * period (or a credit). */
 export type ReactivationLine = {
-  kind: "unpaid_days" | "new_period" | "credit";
+  kind: "failed_period" | "new_period" | "credit";
   product: string;
   /** ISO datetimes: the days the line pays for. */
   period_start: string | null;

@@ -67,12 +67,13 @@ function cellFor(m: PortalModule, today: Date): Omit<ModuleCell, "code" | "name"
         daysRemaining: null,
       };
     // Past due or ended: both reactivate, so both are "Suspended" over Activate (the user,
-    // 2026-12-14). The row opens ticked; the row's own seam decides pay-the-invoice or reactivate_ended.
+    // 2026-12-14) - except an ended cancellation, which is "Cancelled" (the owner, 2026-12-21).
+    // The row opens ticked; the row's own seam decides pay-the-invoice or reactivate_ended.
     case "past_due":
     case "ended":
       return {
         kind: "reactivate",
-        eyebrow: "Suspended",
+        eyebrow: m.status === "ended" && m.suspended === false ? "Cancelled" : "Suspended",
         text: "Activate",
         tone: "teal",
         daysRemaining: null,
@@ -110,16 +111,23 @@ export function moduleCell(m: PortalModule, today: Date): ModuleCell {
 }
 
 /**
- * The bottom section holds the suspended companies: EVERY module past due (frame 04-A's Halcyon
- * Labs). A company with one suspended module and anything else on the other - live, or even a
- * trial still on offer - stays in the main list (Willow Court, Barley & Co … are drawn there), and
- * so does one whose paid modules have ended, its cells "Suspended" over Activate (the user,
- * 2026-12-12).
+ * A module whose payment failed: past due, or ended for non-payment (`suspended: true` - its
+ * past-due window ran out; the user, 2026-12-22). A cancellation that ran out
+ * (`suspended: false`) is not, and neither is an ended module from an API that sends no flag.
+ */
+export function paymentFailedModule(m: PortalModule): boolean {
+  return m.status === "past_due" || (m.status === "ended" && m.suspended === true);
+}
+
+/**
+ * The bottom section holds the suspended companies: EVERY module's payment failed - past due
+ * (frame 04-A's Halcyon Labs) or suspended (the user, 2026-12-22). A company with one such module
+ * and anything else on the other - live, cancelled, or even a trial still on offer - stays in the
+ * main list (Willow Court, Barley & Co … are drawn there), and so does one whose paid modules
+ * ended by its own cancellation, its cells "Cancelled" over Activate.
  */
 export function rowSection(modules: PortalModule[]): RowSection {
-  return modules.length > 0 && modules.every((m) => m.status === "past_due")
-    ? "suspended"
-    : "active";
+  return modules.length > 0 && modules.every(paymentFailedModule) ? "suspended" : "active";
 }
 
 /**

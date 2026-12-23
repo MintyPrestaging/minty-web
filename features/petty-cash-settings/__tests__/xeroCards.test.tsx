@@ -121,6 +121,7 @@ describe("a company that banks all its sales (2026-11-10)", () => {
     const picked = {
       main_bank: "a1",
       deposit_bank: "a2",
+      addition_bank: "a2",
       cashsale_account: "",
       cashsale_contact: "",
       owners_account: "x",

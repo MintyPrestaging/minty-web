@@ -22,9 +22,9 @@ addresses now only redirect. accounts-api is the backend for this feature (`/api
 ## Getting here
 
 - The side rail, from any tab (`lib/settingsTabs.ts`; a module's tab hides when the module is off -
-  the page's own module list once loaded, the token's claims until then). **Users hides below shop
-  manager** (owner, 2026-11-12; `seesCompanyUsers`, from the token's `role`): accounts-api refuses
-  a cashier the list. A token naming no role keeps it, Minty staff visiting see it, and its own page
+  the page's own module list once loaded, the token's claims until then). **Users hides below cashier**
+  (owner, 2026-11-12 below shop manager; cashiers see it since 2026-12-22; `seesCompanyUsers`, from
+  the token's `role`): accounts-api refuses an entity_base member the list. A token naming no role keeps it, Minty staff visiting see it, and its own page
   keeps its tab.
 - The side menu's Settings opens General (`companySettingsPath`'s default, `lib/hubPaths.ts`); the
   module choice's "no module" link opens Module & Subscription.
@@ -94,7 +94,11 @@ nominee in its own words). Names are not edited here - each person keeps their o
 Invite (shop manager and up): an address (English only, `lib/emailInput.ts`), a role and the
 person's first and last name - both required (a new invitee's account is made from them), in the
 modal family's frame; Enter sends. Invitations waiting: Resend counts Flask's
-cooldown down (`retry_after`), Cancel asks first. An address is drawn as text - the Jinja tab built
+cooldown down (`retry_after`), Cancel asks first. A cashier (owner, 2026-12-22) reads the members
+only: the view-only notice, no role select or Remove, no Invite, and no Invitations card
+(accounts-api sends a cashier no invitations). Minty's own team (`@oliveandvinehk.com`,
+`@dailyminty.com`) are not in a customer's list unless one is the entity's subscriber
+(accounts-api, `authentication.md` 5.1). An address is drawn as text - the Jinja tab built
 these cards with `innerHTML`, which let an invited address run script.
 
 ## General (Figma SET-G)
@@ -298,7 +302,8 @@ on is a real disconnect of another company and that is asked for:
   `disconnected`; then the browser goes back through `/xero_reconnect` for this one. Two steps,
   because the refused attempt's grant was handed back to Xero.
 - **No permission there, or not development** → no _Move it here_ (Flask sends `can_move`
-  true only when `APP_ENV=development`, and refuses the release elsewhere; owner, 2026-11-03),
+  true only when `APP_ENV=development`, and refuses the release elsewhere; owner, 2026-11-03;
+  development is local only since 2026-12-22 - the hosted dev-* never offers it),
   only "disconnect it from <company> first, then connect again" and _Close_.
 - _**Go back**_ and Escape change nothing, on either company.
 

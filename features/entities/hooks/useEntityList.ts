@@ -26,6 +26,9 @@
  *   (`components/AiGrantDialog.tsx`), whose given grant updates the row. One mode at a time.
  * - Refresh (2026-11-20): a superuser reads the list again (and, in AI mode, its allowances)
  *   without reloading the page; the rows stay on screen until the new list arrives.
+ * - The trial-ending reminder (owner, 2026-12-21): read once, after the first list
+ *   (`api/trialReminder.ts`); closing it - any way - is remembered by the server until the next
+ *   checkpoint, and a re-read of the list never reopens it.
  */
 
 import { useRouter } from "next/navigation";
@@ -52,6 +55,11 @@ import {
   type EntityRow,
 } from "@/features/entities/api/entities";
 import {
+  dismissTrialReminder,
+  fetchTrialReminder,
+  type TrialReminderCompany,
+} from "@/features/entities/api/trialReminder";
+import {
   ARCHIVED_DONE,
   canArchive,
   filterRows,
@@ -62,6 +70,7 @@ import {
 } from "@/features/entities/lib/entityRows";
 import { ENTITIES_BASE_PATH } from "@/features/entities/lib/paths";
 import { setSortChoice, useSortChoice } from "@/features/entities/lib/sortChoice";
+import { addCardHref } from "@/features/entities/lib/trialReminder";
 
 export type UseEntityListArgs = { flash?: string | null; fixture?: string | null };
 
@@ -91,8 +100,31 @@ async function load(
   return fetchEntities({ flash, archived: archived === "all" ? undefined : archived, signal });
 }
 
+/** The reminder's companies: the API's, or a dev fixture's (`?fixture=TRIAL_REMINDER…`). */
+async function loadReminder(fixture: string | null): Promise<TrialReminderCompany[]> {
+  if (process.env.NODE_ENV !== "production" && fixture) {
+    const f = await import("@/features/entities/__fixtures__/entities");
+    if (f.isEntityFixture(fixture)) return f.REMINDER_FIXTURES[fixture] ?? [];
+  }
+  return fetchTrialReminder();
+}
+
 const failure = (err: unknown) =>
   err instanceof ApiError ? err.message : "Something went wrong on my end. Mind trying again?";
+
+/** Remember the close; a refusal is said (the reminder would come back on the next visit). */
+async function closeOnServer(
+  ids: string[],
+  showToast: (message: string, type?: ToastType) => void,
+): Promise<void> {
+  if (!ids.length) return;
+  try {
+    await dismissTrialReminder(ids);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) return;
+    showToast(failure(err), "error");
+  }
+}
 
 export function useEntityList({ flash = null, fixture = null }: UseEntityListArgs = {}) {
   const router = useRouter();
@@ -118,6 +150,9 @@ export function useEntityList({ flash = null, fixture = null }: UseEntityListArg
   const told = useRef(false);
   // A hand-over notice to act on (category `dialog`), shown in a modal until closed.
   const [dialogNotice, setDialogNotice] = useState<string | null>(null);
+  // The trial-ending reminder's companies, from the first read only; null once closed.
+  const [trialReminder, setTrialReminder] = useState<TrialReminderCompany[] | null>(null);
+  const reminderRead = useRef(false);
 
   useEffect(() => {
     if (isEntityScoped()) {
@@ -138,6 +173,17 @@ export function useEntityList({ flash = null, fixture = null }: UseEntityListArg
         // Only the first read carries the hand-over, so this opens once.
         const dialog = splitNotices(answer.notices).dialog;
         if (dialog) setDialogNotice(dialog);
+        if (!reminderRead.current) {
+          reminderRead.current = true;
+          loadReminder(fixture)
+            .then((companies) => {
+              if (companies.length) setTrialReminder(companies);
+            })
+            .catch((err: unknown) => {
+              // advisory: the list stands without it; a 401 has already re-handed-off
+              console.error("[entities] the trial-ending reminder could not be read", err);
+            });
+        }
         setRefreshing(false);
       })
       .catch((err: unknown) => {
@@ -247,6 +293,24 @@ export function useEntityList({ flash = null, fixture = null }: UseEntityListArg
     /** The hand-over's notice to act on (a Xero connect refused for another currency), in a modal. */
     dialogNotice,
     dismissDialogNotice: useCallback(() => setDialogNotice(null), []),
+    /** The trial-ending reminder's companies, while it is open (after any hand-over modal). */
+    trialReminder: dialogNotice ? null : trialReminder,
+    /** "Remind me later" / "Got it": closed, on the server, until the next checkpoint. */
+    closeTrialReminder: useCallback(() => {
+      // a dev fixture's companies are not real ones: nothing to tell the server
+      const ids = fixture ? [] : (trialReminder ?? []).map((c) => c.id);
+      setTrialReminder(null);
+      void closeOnServer(ids, showToast);
+    }, [fixture, trialReminder, showToast]),
+    /** "Add a card": closed like "Remind me later", then Manage subscriptions for the company. */
+    addCard: useCallback(
+      (company: TrialReminderCompany) => {
+        const ids = fixture ? [] : (trialReminder ?? []).map((c) => c.id);
+        setTrialReminder(null);
+        void closeOnServer(ids, showToast).finally(() => router.push(addCardHref(company)));
+      },
+      [fixture, trialReminder, showToast, router],
+    ),
     status,
     error: status === "error" ? (loaded?.error ?? LOAD_FAILED) : null,
     rows,

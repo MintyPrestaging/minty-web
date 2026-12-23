@@ -18,15 +18,17 @@
  *                   "Trial Active / N days remaining" (black, more)
  *                                                        Manage Subscription     (outline)
  *   active          "Currently Active"                   Manage Subscription     (outline)
- *   terminated      "Subscription Suspended"             Reactivate Subscription (filled)
+ *   terminated      "Subscription Suspended" (suspended) Reactivate Subscription (filled)
+ *                   "Subscription Cancelled" (otherwise)
  *   trial_eligible  "Get Started / 30 days trial…"       Start Free Trial        (filled)
  *   expired         "Trial Expired"                      Activate Subscription   (outline)
  *
- * `terminated` (the owner, 2026-12-12) is an ENDED PAID module - its past-due window ran out, or
- * the days its own cancellation bought did. It reads "Subscription Suspended", as past-due does,
- * on every page (owner, 2026-12-12); "Trial Expired" is only a trial that was never paid. It
- * used to fall through to "Trial Expired", whose Activate the API refused. Its Reactivate is a different act from past-due's: one invoice for
- * the unpaid past-due days and the new period (`reactivate`), not a retry of the failed one.
+ * `terminated` is an ENDED PAID module - its past-due window ran out (`suspended`, the owner
+ * 2026-12-21: "Subscription Suspended", as past-due reads), or the days its own cancellation
+ * bought did ("Subscription Cancelled": cancelled is only the customer's own act). "Trial
+ * Expired" is only a trial that was never paid. Its Reactivate is a different act from
+ * past-due's: the quoted `reactivate` - the failed month, and a new period once past the next
+ * billing date - not a retry of the failed invoice.
  *
  * Manage and Activate Subscription are outlined, every other CTA solid (the user, 2026-12-11).
  *
@@ -89,6 +91,9 @@ export type ModuleView = {
   /** Days until the period or access ends, where the state names one; else null. */
   daysRemaining: number | null;
   cta: ModuleCta;
+  /** Ended for non-payment (`terminated` with the API's `suspended: true`): a failed payment,
+   * as past due is. False for a cancellation that ran out. */
+  suspended: boolean;
 };
 
 const CTA: Record<ModuleState, ModuleCta> = {
@@ -191,7 +196,11 @@ export function resolveModuleState(
       status = { text: "Currently Active", tone: "teal" };
       break;
     case "terminated":
-      status = { text: "Subscription Suspended", tone: "muted" };
+      status = {
+        // An older API sends no `suspended`: it said "Suspended" for every ended module.
+        text: card.suspended === false ? "Subscription Cancelled" : "Subscription Suspended",
+        tone: "muted",
+      };
       break;
     case "trial_eligible":
       status = { eyebrow: "Get Started", text: `${TRIAL_DAYS} days trial available`, tone: "info" };
@@ -214,6 +223,7 @@ export function resolveModuleState(
     status,
     daysRemaining,
     cta: CTA[state],
+    suspended: state === "terminated" && card.suspended === true,
   };
 }
 
@@ -248,7 +258,10 @@ export function sharedCta(views: ModuleView[]): ModuleCta | null {
     : null;
 }
 
-/** The page banner (frame 03-F) shows when any module is suspended. */
+/**
+ * The page banner (frame 03-F) shows when a payment failed: a module past due, or one suspended
+ * after its past-due window ran out (the user, 2026-12-22). Not a cancellation that ran out.
+ */
 export function paymentFailed(views: ModuleView[]): boolean {
-  return views.some((v) => v.state === "past_due");
+  return views.some((v) => v.state === "past_due" || v.suspended);
 }

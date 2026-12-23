@@ -65,6 +65,7 @@ const NEW_CONTACT = "c0000000-0000-4000-8000-000000000099";
 const MAPPING_KEYS = [
   "main_bank",
   "deposit_bank",
+  "addition_bank",
   "cashsale_account",
   "cashsale_contact",
   "owners_account",
@@ -76,6 +77,7 @@ type MappingKey = (typeof MAPPING_KEYS)[number];
 const LABELS: Record<MappingKey, string> = {
   main_bank: "Petty Cash Account",
   deposit_bank: "Deposit Bank Account",
+  addition_bank: "Cash Addition Bank Account",
   cashsale_account: "Cash Sales account code",
   cashsale_contact: "Cash Sales contact",
   owners_account: "Director Personal Account code",
@@ -95,6 +97,8 @@ const ACCOUNTS = [
 const SAVED_MAPPING: Record<MappingKey, string | null> = {
   main_bank: BANK_PC,
   deposit_bank: BANK_HSBC,
+  // cash may be added from the bank it is deposited into (2026-12-21)
+  addition_bank: BANK_HSBC,
   cashsale_account: SALES,
   cashsale_contact: WALKIN,
   owners_account: DRAWINGS,
@@ -838,6 +842,7 @@ test.describe("petty cash settings", () => {
     ]) {
       await expect(mapping.getByRole("heading", { name: title, level: 4 })).toBeVisible();
     }
+    // no Cash Addition Bank Account: hidden for now, it follows the deposit bank (2026-12-22)
     await expect(mapping.getByRole("combobox")).toHaveCount(8);
     for (const [sub, nth, value] of PICKERS)
       await expect(picker(page, sub, nth)).toHaveValue(value);
@@ -861,7 +866,7 @@ test.describe("petty cash settings", () => {
     }
   });
 
-  test("saving the mapping: a new pick, the other bank never offered, the eight keys sent, the API's sentence", async ({
+  test("saving the mapping: a new pick, the other bank never offered, every key sent, the API's sentence", async ({
     page,
   }) => {
     const sent = await open(page, initialState({ xero: xeroState() }));

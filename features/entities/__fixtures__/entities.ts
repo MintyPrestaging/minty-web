@@ -5,6 +5,7 @@
  */
 
 import type { EntityListAnswer, EntityRow } from "@/features/entities/api/entities";
+import type { TrialReminderCompany } from "@/features/entities/api/trialReminder";
 
 const HOUR = 3_600_000;
 
@@ -145,9 +146,57 @@ export const INVITED: EntityListAnswer = {
   ),
 };
 
-export const FIXTURES = { LIST, EMPTY, SUPERUSER, INVITED } as const;
+/**
+ * The trial-ending reminder (2026-12-21), each of its shapes, beside the ordinary list: the person
+ * is the subscriber of one company (`TRIAL_REMINDER`), an admin or accountant of one who must ask
+ * (`TRIAL_REMINDER_ASK`), or has several, ending on different days, one theirs and one not
+ * (`TRIAL_REMINDERS`). The reminder is its own read (`api/trialReminder.ts`), so these are the
+ * list plus `REMINDER_FIXTURES`' companies.
+ */
+const SCENARIO_5 = {
+  id: "e-scenario-5",
+  name: "Digitalisation - Scenario 5 - Free trial + Active",
+  trial_ends_on: "2027-01-04",
+  checkpoint: "d7" as const,
+};
+export const TRIAL_REMINDER: EntityListAnswer = LIST;
+export const TRIAL_REMINDER_ASK: EntityListAnswer = LIST;
+export const TRIAL_REMINDERS: EntityListAnswer = LIST;
+
+export const REMINDER_FIXTURES: Partial<Record<EntityFixture, TrialReminderCompany[]>> = {
+  TRIAL_REMINDER: [{ ...SCENARIO_5, is_subscriber: true, subscriber_name: "" }],
+  TRIAL_REMINDER_ASK: [{ ...SCENARIO_5, is_subscriber: false, subscriber_name: "Rebecca Park" }],
+  TRIAL_REMINDERS: [
+    { ...SCENARIO_5, is_subscriber: true, subscriber_name: "" },
+    {
+      id: "e-scenario-6",
+      name: "Digitalisation - Scenario 6 - Expired + Free trial",
+      trial_ends_on: "2027-01-25",
+      checkpoint: "d7",
+      is_subscriber: false,
+      subscriber_name: "Rebecca Park",
+    },
+  ],
+};
+
+export const FIXTURES = {
+  LIST,
+  EMPTY,
+  SUPERUSER,
+  INVITED,
+  TRIAL_REMINDER,
+  TRIAL_REMINDER_ASK,
+  TRIAL_REMINDERS,
+} as const;
 export type EntityFixture = keyof typeof FIXTURES;
 
 export function isEntityFixture(name: string | null | undefined): name is EntityFixture {
-  return name === "LIST" || name === "EMPTY" || name === "SUPERUSER";
+  return (
+    name === "LIST" ||
+    name === "EMPTY" ||
+    name === "SUPERUSER" ||
+    name === "TRIAL_REMINDER" ||
+    name === "TRIAL_REMINDER_ASK" ||
+    name === "TRIAL_REMINDERS"
+  );
 }

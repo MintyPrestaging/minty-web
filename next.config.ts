@@ -54,6 +54,8 @@ const nextConfig: NextConfig = {
     PAYMENT_REQUEST_API_URL: process.env.PAYMENT_REQUEST_API_URL ?? "",
     /** The one development switch (owner, 2026-11-20); lib/env.ts's IS_DEVELOPMENT. */
     APP_ENV: process.env.APP_ENV ?? "",
+    // The build's commit, on every ui_event row (components/ui/UsageTrackerHost.tsx; "dev" locally).
+    APP_VERSION: (process.env.VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 12),
   },
   /**
    * Next 16 refuses dev-only requests (HMR, the hydration payload) from an origin other than the

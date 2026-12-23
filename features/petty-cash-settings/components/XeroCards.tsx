@@ -27,6 +27,7 @@ import {
 import {
   CONTACT_EMPTY,
   MAPPING_GROUPS,
+  NOT_PUBLISHED,
   accountOptions,
   codeLabel,
   codesBody,
@@ -532,6 +533,10 @@ function MappingForm({
                         `${archivedName} is archived in Xero. Restore it in Xero, or choose another contact here.`
                   : undefined);
               const problemId = `${id}-problem`;
+              // the user, 2026-12-21: not published to Xero - said for a Xero company, connected or
+              // disconnected for now (2026-12-22), a code picked or not; a Minty-only one has no Xero
+              const unpublished = minty ? undefined : NOT_PUBLISHED[key];
+              const noteId = `${id}-note`;
               if (adding?.key === key) {
                 const emptyNote = adding.refusedEmpty && !adding.name.trim() ? CONTACT_EMPTY : null;
                 return (
@@ -611,7 +616,11 @@ function MappingForm({
                     required={!field.optional}
                     rotateChevron
                     invalid={Boolean(problem) || marked.has(key)}
-                    describedBy={problem ? problemId : undefined}
+                    describedBy={
+                      [problem ? problemId : "", unpublished ? noteId : ""]
+                        .filter(Boolean)
+                        .join(" ") || undefined
+                    }
                     rows={rows(field)}
                     onText={(t) => setTexts((all) => ({ ...all, [key]: t }))}
                     onPick={(optionId) => {
@@ -634,6 +643,11 @@ function MappingForm({
                   {problem ? (
                     <p id={problemId} className={SETTINGS_FIELD_ERROR}>
                       {problem}
+                    </p>
+                  ) : null}
+                  {unpublished ? (
+                    <p id={noteId} className="mt-1 text-[13px] text-set-ink-2">
+                      {unpublished}
                     </p>
                   ) : null}
                   {picked[key].startsWith(NEW_CONTACT) ? (
