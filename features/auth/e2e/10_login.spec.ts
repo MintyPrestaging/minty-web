@@ -140,6 +140,38 @@ test.describe("sign-in", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Create your account");
   });
 
+  test("the code's email could not go, on a phone: OTP is unavailable, Log in with Xero goes to Xero", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.route(`${ACCOUNTS_API_URL}/auth/email/request-code**`, (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({
+          status: "error",
+          message: "I couldn't send your sign-in code just now. Mind trying again in a moment?",
+          action: "use_xero",
+        }),
+      }),
+    );
+    await page.route(`${ACCOUNTS_API_URL}/xero_auth**`, (route) =>
+      route.fulfill({ status: 200, contentType: "text/html", body: "<p>Xero</p>" }),
+    );
+    await page.goto("/login?next=%2Fentities");
+    await page.getByLabel("Email").fill("jane@example.com");
+    await page.getByLabel("Email").press("Enter");
+
+    const dialog = page.getByRole("dialog", { name: "Log in with OTP is unavailable" });
+    await expect(dialog).toContainText("Please log in with Xero instead.");
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    await dialog.getByRole("button", { name: "Log in with Xero" }).click();
+    await expect(page).toHaveURL(new RegExp(`^${ACCOUNTS_API_URL}/xero_auth\\?next=%2Fentities`));
+  });
+
   test("an address with no account is asked about sign-up on a phone; Continue opens it", async ({
     page,
   }) => {

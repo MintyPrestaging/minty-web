@@ -177,6 +177,60 @@ describe("LoginScreen", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  // accounts-api's answer when the code's email could not go (hotfix 2026-12-24).
+  const SEND_FAILED = "I couldn't send your sign-in code just now. Mind trying again in a moment?";
+  const sendFailed = () => json({ status: "error", message: SEND_FAILED, action: "use_xero" }, 503);
+
+  describe("the code's email could not be sent", () => {
+    afterEach(() => _resetHandoffForTests());
+
+    it("log in says OTP is unavailable, and Log in with Xero goes to Xero", async () => {
+      const navigate = vi.fn<(url: string) => void>();
+      _resetHandoffForTests(navigate);
+      flask({ "/auth/email/request-code": sendFailed });
+      show("next=%2Fentities");
+
+      await userEvent.type(screen.getByLabelText(/^Email\s*\*?$/), "jane@example.com{Enter}");
+
+      const dialog = await screen.findByRole("dialog", { name: LOGIN_COPY.otpUnavailableTitle });
+      expect(dialog).toHaveTextContent(LOGIN_COPY.otpUnavailableBody);
+      expect(screen.queryByRole("alert")).toBeNull(); // asked, not refused
+      await userEvent.click(within(dialog).getByRole("button", { name: LOGIN_COPY.xero }));
+      expect(navigate).toHaveBeenCalledWith(
+        `${env.ACCOUNTS_API_URL}/xero_auth?next=%2Fentities&return_origin=${encodeURIComponent(window.location.origin)}`,
+      );
+      expect(push).not.toHaveBeenCalled();
+    });
+
+    it("Cancel closes it with the address kept, and the button can send again", async () => {
+      flask({ "/auth/email/request-code": sendFailed });
+      show();
+
+      await userEvent.type(screen.getByLabelText(/^Email\s*\*?$/), "jane@example.com{Enter}");
+      await screen.findByRole("dialog", { name: LOGIN_COPY.otpUnavailableTitle });
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.getByLabelText(/^Email\s*\*?$/)).toHaveValue("jane@example.com");
+      expect(screen.getByRole("button", { name: LOGIN_COPY.sendLogin })).toBeEnabled();
+    });
+
+    it("an invitation keeps the sentence in the error line", async () => {
+      flask({
+        "/legal/invite-terms-status": () => json({ terms_required: false }),
+        "/auth/email/request-code": sendFailed,
+      });
+      show("invite=secret&email=ivy%40example.com");
+
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: LOGIN_COPY.sendLogin })).toBeEnabled(),
+      );
+      await userEvent.click(screen.getByRole("button", { name: LOGIN_COPY.sendLogin }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(SEND_FAILED);
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+
   describe("a Xero login with no Minty account", () => {
     const DETAILS = {
       status: "success",
