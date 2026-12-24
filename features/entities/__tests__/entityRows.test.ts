@@ -169,6 +169,21 @@ describe("entityRows", () => {
     expect(trialCountdown({ ...on("2026-12-15"), trial_modules: [] }, today)).toBeNull();
   });
 
+  // The user, 2026-12-24: both ends on the company's calendar. 24 Dec in Hong Kong is still 23 Dec
+  // in New York: a New York company ending 22 Jan has 30 days left, not the browser's 29.
+  it("counts from the company's own today when accounts-api sends it", () => {
+    const [, five] = LIST.entities;
+    const browser = new Date(2026, 11, 24, 9, 0);
+    const ny = { ...five, trial_ends_on: "2027-01-22", company_today: "2026-12-23" };
+    expect(trialDaysLeft(ny, browser)).toBe(30);
+    expect(trialCountdown(ny, browser)).toBe("Trial ending in 30 days");
+    expect(trialCountdown({ ...ny, company_today: "2027-01-22" }, browser)).toBe(
+      "Trial ends today",
+    );
+    // an older API without it: the browser's today, as before
+    expect(trialDaysLeft({ ...ny, company_today: undefined }, browser)).toBe(29);
+  });
+
   it("the countdown leads to Manage subscriptions with the company brought into view", () => {
     expect(manageSubscriptionHref(LIST.entities[1])).toBe(
       "/subscription/subscriptions?entity=e-scenario-5",

@@ -67,6 +67,11 @@ export type EntityRow = {
    */
   trial_ends_on?: string | null;
   /**
+   * Today on the company's calendar (YYYY-MM-DD): the countdown counts both ends on it, never the
+   * browser's (the user, 2026-12-24). An older API omits it: the viewer's today.
+   */
+  company_today?: string | null;
+  /**
    * Whether Manage subscriptions lists the company for the caller (its payer, or an admin or
    * accountant of it): the countdown is then a link there. An older API omits it: text only.
    */

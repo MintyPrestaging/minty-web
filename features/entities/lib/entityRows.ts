@@ -150,19 +150,25 @@ export function sortRows(rows: EntityRow[], order: SortOrder): EntityRow[] {
 
 const DAY_MS = 86_400_000;
 
+const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
 /**
- * Calendar days from the viewer's today to the trial's end (owner, 2026-12-08) - `trial_ends_on`,
- * the earliest trial end on the company's calendar, as accounts-api sends it. Null without a
- * trial, without a readable date, or past it (the hourly pass has not ended the trial yet).
+ * Calendar days from today to the trial's end (owner, 2026-12-08) - `trial_ends_on`, the earliest
+ * trial end on the company's calendar, as accounts-api sends it, counted from `company_today`, the
+ * company's own today (the user, 2026-12-24: both ends on its calendar); an older API without it
+ * counts from the viewer's today. Null without a trial, without a readable date, or past it (the
+ * hourly pass has not ended the trial yet).
  */
 export function trialDaysLeft(row: EntityRow, today: Date = new Date()): number | null {
   if (row.trial_modules.length === 0 || !row.trial_ends_on) return null;
-  const end = /^(\d{4})-(\d{2})-(\d{2})$/.exec(row.trial_ends_on);
+  const end = ISO_DAY.exec(row.trial_ends_on);
   if (!end) return null;
+  const own = row.company_today ? ISO_DAY.exec(row.company_today) : null;
+  const from = own
+    ? Date.UTC(Number(own[1]), Number(own[2]) - 1, Number(own[3]))
+    : Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
   const days = Math.round(
-    (Date.UTC(Number(end[1]), Number(end[2]) - 1, Number(end[3])) -
-      Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) /
-      DAY_MS,
+    (Date.UTC(Number(end[1]), Number(end[2]) - 1, Number(end[3])) - from) / DAY_MS,
   );
   return days < 0 ? null : days;
 }

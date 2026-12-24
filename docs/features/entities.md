@@ -68,7 +68,8 @@ this browser (`lib/sortChoice.ts`, `localStorage` `minty-entity-sort`; unknown o
 Last viewed) and kept while searching. Per card (`components/EntityCard`, owner 2026-12-08):
 the "Setup in progress" pill, the name, on a trial its **countdown** right after the name ("Trial
 ending in 7 days", "Trial ending tomorrow", "Trial ends today" - the whole trial, calendar days from
-the viewer's today to accounts-api's `trial_ends_on`; in place of the old Free Trial tag), then
+the company's today (`company_today`) to its `trial_ends_on`, both on the company's calendar from
+accounts-api (the user, 2026-12-24; an older API without `company_today`: the viewer's today); in place of the old Free Trial tag), then
 **both module badges always** - Petty Cash, then Payment Request, in their colours when the module is
 activated (in `modules`, trials included) and grey when it is not ("... module (not activated)") -
 and the chevron. The countdown is a link to Manage subscriptions with the company brought into view
