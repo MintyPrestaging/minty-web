@@ -18,6 +18,7 @@ navigates to `/xero_auth`. The system-wide picture: `minty-accounts-api/docs/fea
 index.ts        THE public surface: LoginPage, SignUpPage, LoginConfirmPage, AUTH_BASE_PATH,
                 AUTH_SIGNUP_PATH
 api/            signIn.ts - every Flask call (no bearer, no re-handoff; ApiError with Flask's sentence),
+                isSendFailed (503 use_xero: the code's email did not go - log in offers Xero, 2026-12-24),
                 flaskDestination (a verify's hand-off is followed only on Flask's origin), xeroSignInUrl,
                 readNotices, inviteOwesTerms, signUpTerms (Flask names the live version at
                 /legal/current, this app supplies its text - lib/legal/, since 2026-10-12)

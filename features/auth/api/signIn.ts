@@ -123,6 +123,18 @@ export function isNotSignedUp(err: unknown): err is ApiError {
   );
 }
 
+/**
+ * The code's email could not be sent (accounts-api 503 + `action: "use_xero"`, hotfix
+ * 2026-12-24): log in asks the person to use Xero instead of showing the sentence.
+ */
+export function isSendFailed(err: unknown): err is ApiError {
+  return (
+    err instanceof ApiError &&
+    err.status === 503 &&
+    (err.body as FlaskAnswer | undefined)?.action === "use_xero"
+  );
+}
+
 /** The sign-up refusal for an address that has an account - asked about (log in?), not an error. */
 export function isAlreadySignedUp(err: unknown): err is ApiError {
   return (

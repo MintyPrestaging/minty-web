@@ -19,6 +19,9 @@
  *   email only, and Continue opens the terms popup (`SignUpTermsPopup`, layout B) - its agree
  *   button sends the code (or, for Xero, makes the account) with both versions and the marketing
  *   choice. An invitee who already agreed is not asked again (`inviteOwesTerms`); any doubt asks.
+ * - The code's email could not go (accounts-api 503 `use_xero`, hotfix 2026-12-24): log in opens
+ *   "Log in with OTP is unavailable", whose Log in with Xero is the Xero link; Cancel stays.
+ *   Sign-up and invitations keep the sentence in the error line.
  */
 
 import Image from "next/image";
@@ -37,6 +40,7 @@ import {
   createXeroAccount,
   isAlreadySignedUp,
   isNotSignedUp,
+  isSendFailed,
   requestCode,
   inviteOwesTerms,
   xeroSignInUrl,
@@ -81,6 +85,9 @@ export const LOGIN_COPY = {
   alreadySignedUpBody: "Log in with this email instead.",
   xeroLead: "Signing up with your Xero login.",
   creating: "Creating your account…",
+  otpUnavailableTitle: "Log in with OTP is unavailable",
+  otpUnavailableBody:
+    "I couldn't send your sign-in code just now. Please log in with Xero instead.",
 } as const;
 
 const noSubscribe = () => () => {};
@@ -120,6 +127,8 @@ export function LoginScreen({ arrival }: { arrival: Arrival }) {
   const [lastName, setLastName] = useState(arrival.lastName);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  // "Log in with OTP is unavailable": the code's email could not be sent (2026-12-24).
+  const [otpUnavailable, setOtpUnavailable] = useState(false);
 
   // The Terms: owed on sign-up always; on an invitation unless Flask says this invitee agreed.
   const [termsOwed, setTermsOwed] = useState(arrival.mode !== "login");
@@ -183,6 +192,7 @@ export function LoginScreen({ arrival }: { arrival: Arrival }) {
   const emailLocked = (invited && Boolean(arrival.email)) || xero !== null;
   const namesValid = !signup || (firstName.trim() !== "" && lastName.trim() !== "");
   const canSend = isEmail(email) && namesValid && !sending;
+  const xeroUrl = xeroSignInUrl({ invite: arrival.invite, next: arrival.next }, origin);
 
   // Continue: the terms popup first whenever an account may be made; else straight on.
   const submit = (e: FormEvent) => {
@@ -230,6 +240,9 @@ export function LoginScreen({ arrival }: { arrival: Arrival }) {
       if (login && isNotSignedUp(err)) {
         setSending(false);
         setAsk({ email });
+      } else if (login && isSendFailed(err)) {
+        setSending(false);
+        setOtpUnavailable(true);
       } else if (!login && isAlreadySignedUp(err)) {
         setSending(false);
         setPopupOpen(false);
@@ -368,10 +381,7 @@ export function LoginScreen({ arrival }: { arrival: Arrival }) {
             <span className="h-px flex-1 bg-border-subtle" />
           </div>
 
-          <a
-            className={AUTH_GHOST}
-            href={xeroSignInUrl({ invite: arrival.invite, next: arrival.next }, origin)}
-          >
+          <a className={AUTH_GHOST} href={xeroUrl}>
             {LOGIN_COPY.xero}
             <Image
               src="/auth/xero-logo.webp"
@@ -437,6 +447,19 @@ export function LoginScreen({ arrival }: { arrival: Arrival }) {
           onBack={() => setHaveAccount(null)}
         >
           <p>{LOGIN_COPY.alreadySignedUpBody}</p>
+        </ConfirmDialog>
+      ) : null}
+      {otpUnavailable ? (
+        <ConfirmDialog
+          title={LOGIN_COPY.otpUnavailableTitle}
+          image="surprised"
+          busy={false}
+          confirmLabel={LOGIN_COPY.xero}
+          backLabel="Cancel"
+          onConfirm={() => leaveTo(xeroUrl)}
+          onBack={() => setOtpUnavailable(false)}
+        >
+          <p>{LOGIN_COPY.otpUnavailableBody}</p>
         </ConfirmDialog>
       ) : null}
       <SessionExpiredDialog open={expiredOpen} onOk={() => setExpiredOpen(false)} />

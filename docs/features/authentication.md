@@ -7,6 +7,13 @@ the verifying half `minty-subscription-api/docs/features/authentication.md`.
 
 ## The sign-in page (`/login` + `/signup`, `features/auth`, phase 2 - 2026-10-05)
 
+**When the code's email cannot be sent (hotfix, 2026-12-24).** accounts-api answers request-code
+503 with `action: "use_xero"` (`isSendFailed`, `features/auth/api/signIn.ts`). On log in the page
+opens a `ConfirmDialog`, "Log in with OTP is unavailable" / "I couldn't send your sign-in code just
+now. Please log in with Xero instead.": **Log in with Xero** is the page's Xero link (invitation
+and `next` kept), Cancel stays with the address kept. Sign-up and invitations still show
+accounts-api's sentence in the error line. Until then every failed send was that red line.
+
 Log in and invitations (`?invite=&email=&fn=&ln=`) on `/login`, sign up on **`/signup`** (its own
 route since 2026-10-09, like log in; `/login?mode=signup` 307s there in `proxy.ts`), the code
 on `/login/confirm` - Flask's `/` + `/register` and minty-onboarding-web's `/auth` pages until
