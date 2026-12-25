@@ -76,7 +76,7 @@ Colours: `@minty/shared` `colors.css` roles only (owner 2026-11-18); no raw hex 
 The old names in `app/globals.css` (`--ink`, `--set-*`, `--action` ...) are aliases of those roles; new code
 uses the role utilities (`bg-action-primary`, `text-text-secondary`, `border-border-input`,
 `bg-status-danger-bg` ...). One exception, allow-listed in the test with its reason: `CardBrand.tsx`
-(card networks' colours). ConfirmDialog's orange warning button (`#ea9713`) waits for the owner's
+(card networks' colours, and the white chip that holds a light-only network artwork in Dark). ConfirmDialog's orange warning button (`#ea9713`) waits for the owner's
 choice of role.
 
 Dark (owner, 2026-12-04): Dark follows the device from launch - `colors.css` switches every role

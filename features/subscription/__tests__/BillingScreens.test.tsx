@@ -586,11 +586,21 @@ describe("the billing page", () => {
     expect(
       rows.map((row) => row.querySelector("[data-brand]")?.getAttribute("data-brand")),
     ).toEqual(["visa", "mastercard", "visa", "unionpay", "amex", "visa", "visa", "unionpay"]);
-    // Mastercard is its two circles; the others are the network's name drawn in its colour.
+    // Every network here is drawn from its own artwork.
     for (const row of rows)
       expect(row.querySelector("[data-card-chip] [data-brand]")).not.toBeNull();
-    expect(rows[1].querySelectorAll("[data-brand] circle")).toHaveLength(2);
-    expect(rows[4].querySelector("[data-brand] text")).toHaveTextContent("AMEX");
+    expect(rows[1].querySelector("[data-brand] img")).toHaveAttribute(
+      "src",
+      "/card-brands/mastercard.svg",
+    );
+    expect(rows[4].querySelector("[data-brand] img")).toHaveAttribute(
+      "src",
+      "/card-brands/amex.svg",
+    );
+    expect(rows[3].querySelector("[data-brand] img")).toHaveAttribute(
+      "src",
+      "/card-brands/unionpay.png",
+    );
     // No brand name typed out beside the card any more ("Mastercard", "UnionPay" in italics).
     for (const name of ["Visa", "Mastercard", "UnionPay", "Amex"]) {
       expect(screen.queryByText(name, { exact: true })).toBeNull();

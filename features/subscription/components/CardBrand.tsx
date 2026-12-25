@@ -1,42 +1,56 @@
 /**
- * The network mark on a saved card — the thing above "Visa 4121" in the summary, and beside
- * "Visa ending in 4121" in the picker.
+ * The network mark on a saved card — the thing beside "Visa ending in 4121" in every list and
+ * summary.
  *
- * NOT THE ISSUERS' OFFICIAL ARTWORK, and deliberately not a trace of it. Each network
- * publishes its logo under a brand licence with its own rules about colour, clear space and
- * minimum size; a hand-drawn approximation of a registered mark is worse than an honest one,
- * because it looks close enough to pass and is wrong in the ways the licence is about. What
- * this draws instead is the network's NAME in its own colour — recognisable at a glance,
- * obviously ours, and correct for every brand including the ones nobody has drawn yet.
+ * THE NETWORKS' OWN ARTWORK (returned 2026-12-21): Visa, Mastercard, American Express, JCB,
+ * UnionPay, Discover and Diners Club are drawn from each network's official file in
+ * `public/card-brands`, unaltered - never recoloured, cropped or redrawn; `SOURCES.md` beside
+ * them says where each came from and what its rules are (UnionPay's PNG is converted from
+ * its own vector file, nothing cropped or recoloured - the user, 2026-12-25). A file is placed as a picture
+ * (`<img>`), the way the networks ask for it, so it is drawn exactly as supplied. An artwork that
+ * reads on dark is drawn on the dark chip in Dark; one that needs a white ground keeps a white
+ * chip.
  *
- * Mastercard is the exception: its two interlocking circles are a geometric figure rather than
- * a wordmark, so they are drawn as circles.
+ * THE FALLBACK for everything else: the network's NAME in its own colour. Stripe returns brands
+ * we have no artwork for (`cartes_bancaires`, `eftpos_au`, and whatever ships next), and a
+ * wallet (Link, Apple Pay) is no card network at all. Every one of those gets a readable mark
+ * from the label the server already derived, rather than a blank space where the other rows
+ * have one.
  *
- * SO THE FALLBACK IS THE POINT. Stripe returns brands this file has never heard of
- * (`cartes_bancaires`, `eftpos_au`, and whatever ships next), and a wallet returns no card
- * brand at all. Every one of those gets a readable mark from the label the server already
- * derived, rather than a blank space where the other rows have one.
- *
- * Ported from onboarding's `components/CardBrand.tsx` — same marks, same fallback, dressed in
- * Tailwind instead of `globals.css` because that is how this app draws. A card must look the
- * same in both, so the two are kept in step deliberately.
+ * Kept in step with onboarding's `components/CardBrand.tsx` deliberately: the same artwork table
+ * (a test compares the two), the same files, the same fallback, dressed in Tailwind here and in
+ * `globals.css` there. A card must look the same in both.
  */
 
 import type { ReactNode } from "react";
 
-/* Each network's own colour, used for the wordmark. Anything absent falls through to the
-   neutral ink below — grey is a fine answer for a brand we cannot name a colour for, and
+/* The networks drawn from their own artwork (`public/card-brands/SOURCES.md`). `dark` is the file
+   for a dark background - the same file where one mark serves both (Mastercard's symbol; Amex's
+   Blue Box, its white inside the box only; UnionPay's transparent mark - the user, 2026-12-25); absent where the artwork
+   needs a white ground (JCB's GIF and its white edge; the Discover and Diners JPGs, white behind the mark), so the
+   chip stays white in Dark. Keyed by the normalised brand id. */
+const OFFICIAL: Record<string, { light: string; dark?: string }> = {
+  visa: { light: "visa.svg", dark: "visa-dark.svg" },
+  mastercard: { light: "mastercard.svg", dark: "mastercard.svg" },
+  master_card: { light: "mastercard.svg", dark: "mastercard.svg" },
+  amex: { light: "amex.svg", dark: "amex.svg" },
+  american_express: { light: "amex.svg", dark: "amex.svg" },
+  jcb: { light: "jcb.gif" },
+  unionpay: { light: "unionpay.png", dark: "unionpay.png" },
+  union_pay: { light: "unionpay.png", dark: "unionpay.png" },
+  discover: { light: "discover.jpg" },
+  diners: { light: "diners.jpg" },
+  diners_club: { light: "diners.jpg" },
+};
+
+/* Stripe's brand id in any casing or separator, as the tables are keyed. */
+const brandKey = (brand: string | null | undefined) =>
+  (brand || "").toLowerCase().replace(/[\s-]/g, "_");
+
+/* Each network's own colour, used for the fallback's wordmark. Anything absent falls through to
+   the neutral ink below — grey is a fine answer for a brand we cannot name a colour for, and
    inventing one would be a guess presented as a fact. */
 const BRAND_INK: Record<string, string> = {
-  visa: "#1A1F71",
-  amex: "#006FCF",
-  american_express: "#006FCF",
-  discover: "#E1621E",
-  diners: "#0079BE",
-  diners_club: "#0079BE",
-  jcb: "#0B4EA2",
-  unionpay: "#E21836",
-  union_pay: "#005BAC",
   eftpos_au: "#0F7A6E",
   cartes_bancaires: "#153E7B",
 };
@@ -44,31 +58,22 @@ const BRAND_INK: Record<string, string> = {
 /* Long names in a short box. The wordmark is what identifies the card, so it is shortened
    rather than shrunk to illegibility or clipped. */
 const SHORT: Record<string, string> = {
-  american_express: "AMEX",
-  amex: "AMEX",
-  diners_club: "DINERS",
-  diners: "DINERS",
   cartes_bancaires: "CB",
-  unionpay: "UNIONPAY",
-  union_pay: "UNIONPAY",
   eftpos_au: "EFTPOS",
 };
 
 /**
  * The summaries' logo slot (05·A, 07-D here; onboarding's 01-C uses the same), for
- * `fit="mark"`: 74 wide and as tall as the mark, never over 42 - so VISA's letters land
- * 73 x 24 as 05·A draws them, and Mastercard 63 x 42 where 01-C draws it 68 x 42.
+ * `fit="mark"`: 74 wide and as tall as the mark, never over 42.
  */
 export const SUMMARY_MARK = "w-[74px]";
 
-/* The field every mark is drawn on: a card's proportions, the mark in its middle. */
+/* The field every fallback mark is drawn on: a card's proportions, the mark in its middle. */
 const TILE = { viewBox: "0 0 46 30", className: "h-full w-full" };
-/* Mastercard's two circles, and nothing around them. */
-const CIRCLES = { x: 9.5, y: 6, w: 27, h: 18 };
 /* A wordmark's capitals, y 10-20.5 (in Inter and in the system fallback). */
 const CAPS = { y: 10, h: 10.5 };
-/* The narrowest wordmark crop: a four-letter one's (VISA, AMEX). A two-letter mark ("CB")
-   cropped to itself would be drawn as tall as Mastercard's circles. */
+/* The narrowest wordmark crop: a four-letter one's. A two-letter mark ("CB") cropped to itself
+   would be drawn as tall as the chip. */
 const MIN_CROP = 4 * 6.2;
 
 /* A cropped mark's own width and height go on the <svg> too: they are its intrinsic ratio,
@@ -84,24 +89,34 @@ function cropped(x: number, y: number, w: number, h: number) {
 }
 
 /**
- * `.pm-brand` - the mark in a fixed white chip: how EVERY saved card is drawn (the user,
- * 2026-11-25) - the Billing Accounts sheet's rows, the billing page's Payment Methods and the
- * summaries' payment method (05·A, 07-D). A fixed size, so the labels beside it line up down a
- * list; empty when there is no card to mark.
+ * `.pm-brand` - the mark in a fixed chip: how EVERY saved card is drawn (the user, 2026-11-25) -
+ * the Billing Accounts sheet's rows, the billing page's Payment Methods and the summaries'
+ * payment method (05·A, 07-D). A fixed size, so the labels beside it line up down a list; empty
+ * when there is no card to mark. The chip follows the theme, except under a network's artwork
+ * that is for light backgrounds only: that one stays white in Dark (`data-chip="white"`).
  */
 export function CardBrandChip({
   card,
 }: {
   card: { brand: string | null; brand_label: string | null } | null;
 }) {
+  const art = card ? OFFICIAL[brandKey(card.brand)] : undefined;
+  const white = Boolean(art && !art.dark);
   return (
     <span
       aria-hidden="true"
       data-card-chip
-      className="inline-flex h-9 w-14 flex-none items-center justify-center rounded-[7px] border border-border-subtle bg-surface-card"
+      data-chip={white ? "white" : "theme"}
+      className={`inline-flex h-9 w-14 flex-none items-center justify-center rounded-[7px] border border-border-subtle ${
+        white ? "bg-[#ffffff]" : "bg-surface-card"
+      }`}
     >
       {card && (
-        <CardBrand brand={card.brand} label={card.brand_label} className="h-[30px] w-[46px]" />
+        <CardBrand
+          brand={card.brand}
+          label={card.brand_label}
+          className={art ? "h-[34px] w-[54px]" : "h-[30px] w-[46px]"}
+        />
       )}
     </span>
   );
@@ -117,18 +132,16 @@ export function CardBrand({
   brand?: string | null;
   /** The server's display name ("Visa", "Apple Pay"), used when the brand id is unknown. */
   label?: string | null;
-  /** Where the mark is DRESSED — the summary draws it large, the picker small. */
+  /** Where the mark is DRESSED — the chip's inside, or a summary's slot. */
   className?: string;
   /**
-   * `tile` (the default): the mark in the middle of a card-shaped field, as a list row draws
-   * it. `mark`: the same drawing with that field cropped away, so the mark itself fills the
-   * width, flush right — the summaries' logo slot (`SUMMARY_MARK`), where the design draws
-   * the network's logo bare. Only the viewBox changes: the marks stay the ones onboarding
-   * draws, and onboarding's copy has the same two fits.
+   * For the fallback only. `tile` (the default): the mark in the middle of a card-shaped field,
+   * as a list row draws it. `mark`: that field cropped away, so the mark fills the width, flush
+   * right (`SUMMARY_MARK`). A network's artwork is never cropped: it fills its box as supplied.
    */
   fit?: "tile" | "mark";
 }) {
-  const key = (brand || "").toLowerCase().replace(/[\s-]/g, "_");
+  const key = brandKey(brand);
   const name = label || (brand ? brand.replace(/_/g, " ") : "Card");
   const mark = fit === "mark";
 
@@ -136,9 +149,7 @@ export function CardBrand({
   // brand a second time is noise in a screen reader, so the mark is hidden from the
   // accessibility tree rather than labelled.
   // INLINE-BLOCK, always. A bare <span> is inline, so the width and height the caller passes
-  // are ignored and the SVG inside (`h-full w-full`) resolves against whatever contains it -
-  // which drew the mark at the full width of its column. It only looked right while every
-  // caller happened to place it as a flex item, where the browser blocks it for them.
+  // are ignored and what is inside resolves against whatever contains it.
   const shell = (children: ReactNode) => (
     <span
       className={`inline-block ${className}`}
@@ -150,16 +161,31 @@ export function CardBrand({
     </span>
   );
 
-  if (key === "mastercard" || key === "master_card") {
-    const frame = mark ? cropped(CIRCLES.x, CIRCLES.y, CIRCLES.w, CIRCLES.h) : TILE;
+  const art = OFFICIAL[key];
+  if (art) {
+    // Two files only where they differ: the light one hides in Dark and the dark one shows.
+    const swap = art.dark !== undefined && art.dark !== art.light;
     return shell(
-      <svg {...frame} role="presentation">
-        <circle cx="18.5" cy="15" r="9" fill="#EB001B" />
-        <circle cx="27.5" cy="15" r="9" fill="#F79E1B" />
-        {/* The overlap is its own shape rather than an opacity trick: two translucent circles
-            over white give a washed-out lozenge, not Mastercard's solid amber intersection. */}
-        <path d="M23 8.2a9 9 0 0 0 0 13.6 9 9 0 0 0 0-13.6Z" fill="#FF5F00" />
-      </svg>,
+      <>
+        {/* eslint-disable-next-line @next/next/no-img-element -- a fixed, local SVG drawn exactly as the network supplied it */}
+        <img
+          src={`/card-brands/${art.light}`}
+          alt=""
+          draggable={false}
+          data-mark="light"
+          className={`block h-full w-full object-contain ${swap ? "in-data-[theme=dark]:hidden" : ""}`}
+        />
+        {swap && (
+          // eslint-disable-next-line @next/next/no-img-element -- as above
+          <img
+            src={`/card-brands/${art.dark}`}
+            alt=""
+            draggable={false}
+            data-mark="dark"
+            className="hidden h-full w-full object-contain in-data-[theme=dark]:block"
+          />
+        )}
+      </>,
     );
   }
 
@@ -187,7 +213,6 @@ export function CardBrand({
         lengthAdjust="spacingAndGlyphs"
         fontSize="11"
         fontWeight="800"
-        fontStyle={key === "visa" ? "italic" : "normal"}
         letterSpacing="0.02em"
         fontFamily="Inter, system-ui, sans-serif"
       >

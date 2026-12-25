@@ -119,7 +119,7 @@ describe("SubscriptionSummaryRow", () => {
     ).toBeTruthy();
     // In the same white chip as every list of cards - never the bare mark (the user, 2026-11-25).
     expect(mark!.closest("[data-card-chip]")).not.toBeNull();
-    expect(mark!.querySelector("svg")).toHaveAttribute("viewBox", "0 0 46 30");
+    expect(mark!.querySelector("img")).toHaveAttribute("src", "/card-brands/visa.svg");
     expect(within(p).getByText("HKD 400")).toBeInTheDocument();
     expect(within(p).getByText("/month")).toBeInTheDocument();
     expect(within(p).getByText("No pending changes")).toBeInTheDocument();

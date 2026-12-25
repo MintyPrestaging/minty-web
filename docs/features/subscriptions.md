@@ -781,12 +781,18 @@ design's rules live (`buildSummaryView(page, entity, wallet, today, pending)`, `
   sheet closes, the row reads its card again - it is the account's - and a toast says where the
   company is billed now (`accountChangeChoice`, `useSubscriptionsList.changePaymentMethod`). The
   network's mark sits above that line (2026-09-28, "the brand logo is missing above the card") in
-  `CardBrandChip`, the same white chip as every list of cards (the user, 2026-11-25: no bare
+  `CardBrandChip`, the same chip as every list of cards (the user, 2026-11-25: no bare
   marks anywhere; the handover summary 07-D and onboarding's summary wear it too), keyed on the
   card's `brand` (`visa`, `mastercard`, …) with the API's `brand_label` as its fallback.
-  `CardBrand`'s cropped `fit="mark"` and `SUMMARY_MARK` are no longer drawn anywhere. It is our wordmark, not the issuers' licensed artwork (see that
-  file), and it is hidden from screen readers because the line under it already names the
-  card. A 403 (not the payer) or a Stripe failure there simply leaves the column out.
+  Visa, Mastercard, American Express, JCB, UnionPay, Discover and Diners Club are each
+  network's OWN artwork, unaltered, from `public/card-brands` (returned 2026-12-21; `SOURCES.md` there: where each file came from and
+  its rules), drawn as an `<img>` filling the chip. In Dark a network with a dark-background
+  file uses it on the dark chip (Visa's white mark; Mastercard's symbol, Amex's Blue Box and
+  UnionPay's transparent PNG serve both); JCB's GIF and the Discover and Diners JPGs need a white ground, so
+  their chip stays white. Every other brand (`cartes_bancaires`, `eftpos_au`, wallets) keeps
+  the fallback - the network's name in its colour. `CardBrand`'s cropped `fit="mark"` and `SUMMARY_MARK` (the
+  fallback only) are no longer drawn anywhere. The mark is hidden from screen readers because
+  the line under it already names the card. A 403 (not the payer) or a Stripe failure there simply leaves the column out.
 - **The footer** (`components/RowFooter.tsx`, the same one under a result row): "Minty for
   <company> was originally created <created_at>. Your subscription renews on the <6th> of each
   month. The trial period will be prorated accordingly. Minty subscriptions automatically renew

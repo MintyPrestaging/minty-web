@@ -21,3 +21,7 @@
 *.zip binary
 *.docx binary
 *.xlsx binary
+
+# The card networks' own artwork, kept byte for byte as each network supplied it (CRLF, UTF-16):
+# never normalised (public/card-brands/SOURCES.md).
+public/card-brands/*.svg binary
