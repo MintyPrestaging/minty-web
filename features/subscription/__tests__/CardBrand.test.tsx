@@ -4,7 +4,7 @@
 // a card-shaped field) and `mark` (that field cropped away, flush right).
 
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { render } from "@testing-library/react";
@@ -16,6 +16,11 @@ import {
   CardBrandChip,
   SUMMARY_MARK,
 } from "@/features/subscription/components/CardBrand";
+
+// onboarding's copy sits beside this repo only on a developer's machine: CI checks out minty-web
+// alone, so the two comparisons with it run locally and are reported as skipped there.
+const ONBOARDING = join(process.cwd(), "..", "minty-onboarding-web");
+const withOnboarding = existsSync(join(ONBOARDING, "components", "CardBrand.tsx"));
 
 const svgOf = (ui: ReactElement) => render(ui).container.querySelector("svg")!;
 const imgsOf = (ui: ReactElement) =>
@@ -61,13 +66,11 @@ describe("CardBrand: the networks' own artwork", () => {
     expect(chip("cartes_bancaires")).toHaveAttribute("data-chip", "theme");
   });
 
-  it("every file it names is in public/card-brands, the same bytes as onboarding's copy", () => {
-    const here = join(process.cwd(), "public", "card-brands");
-    const there = join(process.cwd(), "..", "minty-onboarding-web", "public", "card-brands");
-    const hash = (p: string) => createHash("sha256").update(readFileSync(p)).digest("hex");
+  const here = join(process.cwd(), "public", "card-brands");
+  const hash = (p: string) => createHash("sha256").update(readFileSync(p)).digest("hex");
+
+  it("every file it names is in public/card-brands, noted with its hash in SOURCES.md", () => {
     const files = readdirSync(here).sort();
-    expect(readdirSync(there).sort()).toEqual(files);
-    for (const f of files) expect(hash(join(there, f)), f).toBe(hash(join(here, f)));
     for (const f of [
       "visa.svg",
       "visa-dark.svg",
@@ -84,7 +87,14 @@ describe("CardBrand: the networks' own artwork", () => {
     }
   });
 
-  it("the component is the same logic as onboarding's", () => {
+  it.skipIf(!withOnboarding)("public/card-brands is the same bytes as onboarding's copy", () => {
+    const there = join(ONBOARDING, "public", "card-brands");
+    const files = readdirSync(here).sort();
+    expect(readdirSync(there).sort()).toEqual(files);
+    for (const f of files) expect(hash(join(there, f)), f).toBe(hash(join(here, f)));
+  });
+
+  it.skipIf(!withOnboarding)("the component is the same logic as onboarding's", () => {
     // the artwork table must match word for word, so a card looks the same in both apps
     const table = (p: string) => {
       const src = readFileSync(p, "utf8");
@@ -92,7 +102,7 @@ describe("CardBrand: the networks' own artwork", () => {
       return src.slice(start, src.indexOf("};", start));
     };
     expect(table(join(process.cwd(), "features/subscription/components/CardBrand.tsx"))).toBe(
-      table(join(process.cwd(), "..", "minty-onboarding-web/components/CardBrand.tsx")),
+      table(join(ONBOARDING, "components", "CardBrand.tsx")),
     );
   });
 });
