@@ -7,6 +7,7 @@ import { RetiredDrafts } from "@/components/ui/RetiredDrafts";
 import { SidebarProvider } from "@/components/ui/Sidebar";
 import { TermsGate } from "@/components/ui/TermsGate";
 import { ToastProvider } from "@/components/ui/Toast";
+import { TokenRenewalHost } from "@/components/ui/TokenRenewalHost";
 import { UsageTrackerHost } from "@/components/ui/UsageTrackerHost";
 import { ProfilePanel } from "@/features/profile";
 import { SubscriptionsOverviewCard } from "@/features/subscription";
@@ -72,6 +73,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </ToastProvider>
         <SessionExpiredHost />
         <UsageTrackerHost />
+        <TokenRenewalHost />
         <RetiredDrafts />
       </body>
     </html>
