@@ -117,7 +117,7 @@ Tests: `lib/__tests__/sessionExpired.test.ts`. accounts-api also sends `/login?e
 hand-off finds the hub sign-in ended (the token's cookie gone with it); the page does not show the
 pop-up for it yet (it waits for the shared component).
 
-**`return_origin` (branch preview sets, 2026-10-13).** Every trip to Flask - the re-handoff
+**`return_origin` (branch preview sets, 2026-10-13; the `preview.yml` workflow that built the sets was deleted 2026-12-25, so no set is made any more).** Every trip to Flask - the re-handoff
 (`lib/handoff.ts::handoffUrl`, the request's origin in the proxy), the code sign-in's hand-off and
 Xero sign-in (`features/auth/api/signIn.ts`) - names this app's origin through `withReturnOrigin`.
 Flask uses it only where `PREVIEW_ORIGIN_REGEX` admits it, to hand back into
