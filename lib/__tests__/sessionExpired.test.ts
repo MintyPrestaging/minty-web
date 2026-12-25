@@ -47,6 +47,9 @@ describe("a 401 whose sign-in has ended", () => {
   });
 
   it("says so once for calls failing together, with the way back to this page", async () => {
+    // The page was in use: an earlier call was answered, then the sign-in ended.
+    fetchMock.mockResolvedValueOnce(answer(200, { ok: true }));
+    await apiFetch("/api/me/subscriptions");
     fetchMock.mockImplementation(async () =>
       answer(401, { error: "Unauthorized", reason: "session_expired" }),
     );
@@ -70,6 +73,22 @@ describe("a 401 whose sign-in has ended", () => {
     expect(back.pathname).toBe("/handoff/minty-web");
     expect(back.searchParams.get("next")).toBe("/entity/e1/settings/users?tab=2");
     expect(back.searchParams.get("entity_id")).toBe("e1");
+    expect(getAuth()).toBeNull();
+  });
+
+  it("a cookie whose sign-in had already ended goes quietly to the front door (the user, 2026-12-25)", async () => {
+    // Opened with a cookie from before a sign-out elsewhere: the page's FIRST answers are
+    // session_expired. No pop-up: the cookie is dropped and accounts-api's front door decides -
+    // the plain sign-in (signed out), "expired" (its own 1-hour rule), or straight back.
+    fetchMock.mockImplementation(async () =>
+      answer(401, { error: "Unauthorized", reason: "session_expired" }),
+    );
+
+    await Promise.allSettled([apiFetch("/api/me/subscriptions"), mintyFetch("/api/me/profile")]);
+
+    expect(expired).not.toHaveBeenCalled();
+    expect(handoff).toHaveBeenCalledTimes(1);
+    expect(handoff.mock.calls[0][0]).toBe(sessionExpiredLoginUrl("e1"));
     expect(getAuth()).toBeNull();
   });
 

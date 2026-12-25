@@ -76,12 +76,31 @@ export function sessionExpiredLoginUrl(entityId?: string): string {
   return `${env.ACCOUNTS_API_URL}/?${new URLSearchParams({ next: back.pathname + back.search }).toString()}`;
 }
 
-/** "Your session has expired": the cookie cleared, then `showSessionExpired` - once. */
+let answered = false;
+
+/** An API answered this page with anything but a 401: the page is in use (see `sessionExpired`). */
+export function noteAnswered() {
+  answered = true;
+}
+
+/**
+ * The sign-in behind the token has ended. While the page is in use (an API has answered it):
+ * "Your session has expired" - the cookie cleared, then `showSessionExpired` - once. When the
+ * page's FIRST answer says so, the cookie was dead before the page opened (a sign-out elsewhere,
+ * the user 2026-12-25): no pop-up - the cookie is dropped and the browser goes quietly to
+ * accounts-api's front door, which shows the plain sign-in, "expired" by its own 1-hour rule, or
+ * sends someone signed in again straight back.
+ */
 export function sessionExpired(entityId?: string) {
-  if (sessionExpiredShown() || typeof window === "undefined") return;
+  if (redirecting || sessionExpiredShown() || typeof window === "undefined") return;
   const url = sessionExpiredLoginUrl(entityId);
   clearAuth();
-  showSessionExpired(url);
+  if (answered) {
+    showSessionExpired(url);
+    return;
+  }
+  redirecting = true;
+  navigate(url);
 }
 
 /** Send the browser somewhere outside the app - Stripe's card form - through the same seam. */
@@ -120,5 +139,6 @@ export function postNavigate(url: string, fields: Record<string, string> = {}) {
  * instead of assigning `location.href` (jsdom does not allow `location` to be replaced). */
 export function _resetHandoffForTests(capture?: Navigate) {
   redirecting = false;
+  answered = false;
   navigate = capture ?? defaultNavigate;
 }

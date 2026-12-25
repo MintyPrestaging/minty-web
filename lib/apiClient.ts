@@ -14,7 +14,8 @@
  *   re-handoff (lib/handoff.ts) and the call rejects. Nothing retries, nothing refreshes. A 401
  *   carrying `reason: "session_expired"` (the hub sign-in behind the token has ended, 2026-11-19)
  *   goes to `sessionExpired` instead: "Your session has expired", then the sign-in page with
- *   the way back to this page (lib/sessionExpired.ts).
+ *   the way back to this page (lib/sessionExpired.ts) - or, when it is the page's first answer
+ *   (a cookie dead before the page opened, 2026-12-25), quietly to that page, no pop-up.
  * - A 403 `{code: "terms_acceptance_required"}` (the T&C rework, 2026-12-02: the person owes the
  *   Terms) tells the Terms gate to ask again (lib/termsRefused.ts), which opens the panel; the
  *   call rejects as below.
@@ -29,7 +30,7 @@ import { noteFailure, tabSessionId, uuid } from "@minty/shared/tracker";
 
 import { getAuth } from "@/lib/auth";
 import { env } from "@/lib/env";
-import { redirectToHandoff, sessionExpired } from "@/lib/handoff";
+import { noteAnswered, redirectToHandoff, sessionExpired } from "@/lib/handoff";
 import { isSessionExpired } from "@/lib/sessionExpired";
 import { termsRefused } from "@/lib/termsRefused";
 
@@ -167,6 +168,7 @@ async function request(
       redirectToHandoff(undefined, backend.handoffEntityId);
     throw new ApiError(401, SESSION_ENDED);
   }
+  noteAnswered();
   if (!res.ok) {
     const body = await readBody(res);
     if (isTermsOwed(res.status, body)) termsRefused();
