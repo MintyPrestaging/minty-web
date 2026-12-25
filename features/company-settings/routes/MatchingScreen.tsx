@@ -81,10 +81,12 @@ export const MATCH_COPY = {
   back: "Back",
   finish: "Finish",
   finishBlocked: "Match every account marked * to finish.",
-  // the user, 2026-12-11: the question before Finish, one wording for every case
+  // the user, 2026-12-11: the question before Finish; 2026-12-25 (TESTING): the code sentences only
+  // when a pick changes an account's code or name, else confirmNoChange
   confirmTitle: "Finish matching?",
   confirmBody: "Are you sure you want to update account code?",
   confirmNote: "Update in account code cannot be undone.",
+  confirmNoChange: "Your account codes and names stay as they are.",
   // the user, 2026-12-11: no contacts step, so a Finish that leaves daily closing's contacts empty
   // says so - Petty Cash can't publish to Xero until they are set in Petty Cash Settings
   contactsMissingTitle: "Set your Petty Cash contacts",
@@ -281,6 +283,17 @@ export function MatchingScreen({
     <OneAccount company={company} accountId={account} />
   ) : (
     <FullMatching company={company} />
+  );
+}
+
+/** Finish takes each picked Xero account's code and name: true when one differs from the account's. */
+function changesAccounts(page: MatchingPage): boolean {
+  const byId = new Map(page.options.map((o) => [o.id, o]));
+  return page.groups.some((g) =>
+    g.rows.some((r) => {
+      const o = r.pick ? byId.get(r.pick.xero_account_id) : undefined;
+      return o !== undefined && (o.code !== r.code || o.name !== r.name);
+    }),
   );
 }
 
@@ -623,8 +636,14 @@ function FullMatching({ company }: { company: { id: string; name: string } }) {
             </>
           }
         >
-          <p>{MATCH_COPY.confirmBody}</p>
-          <p>{MATCH_COPY.confirmNote}</p>
+          {changesAccounts(page) ? (
+            <>
+              <p>{MATCH_COPY.confirmBody}</p>
+              <p>{MATCH_COPY.confirmNote}</p>
+            </>
+          ) : (
+            <p>{MATCH_COPY.confirmNoChange}</p>
+          )}
         </SettingsDialog>
       ) : null}
 

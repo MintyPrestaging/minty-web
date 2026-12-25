@@ -259,7 +259,7 @@ straight to Integration (the user, 2026-12-11).
 
 **Finish** stays off, its reason beside it ("Match every account marked * to finish."), until every account has its Xero account. It
 asks first: "Finish matching?" - "Are you sure you want to update account code?" / "Update in account
-code cannot be undone." with **Go back** and **Finish** (the user, 2026-12-11: one wording for every case). Each
+code cannot be undone." with **Go back** and **Finish** (the user, 2026-12-11) - those two sentences only when a pick changes an account's code or name; when none does (a reconnect to the same organisation, say), "Your account codes and names stay as they are." (2026-12-25, TESTING: the code sentences showed on a reconnect that changed no code). Each
 account takes Xero's code and name, and its Minty code is still kept. Then "Connecting to Xero…", and it goes
 back to Integration ("Connected to Xero."). (A company the old rules left disconnected before
 2026-11-19 had a **Try again** card here; gone with the contacts step - accounts-api connects such a

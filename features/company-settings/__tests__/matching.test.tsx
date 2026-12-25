@@ -499,6 +499,28 @@ describe("Matching a company's accounts to Xero", () => {
     expect(screen.queryByText("Minty account")).toBeNull();
   });
 
+  it("a Finish that changes no code or name says so, not that codes change (TESTING, 2026-12-25)", async () => {
+    const same = matchingPage({
+      blocking: 0,
+      matched: 1,
+      total: 1,
+      groups: [
+        {
+          key: "running",
+          title: "Running the business",
+          rows: [row("a-rent", "469", "Rent", { pick: { xero_account_id: "x-rent", auto: true } })],
+        },
+      ],
+    });
+    api({ "GET /api/me/company/xero/matching": () => json(same) });
+    wrap(<MatchingScreen company={COMPANY} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Finish" }));
+    const confirm = screen.getByRole("dialog", { name: MATCH_COPY.confirmTitle });
+    expect(within(confirm).getByText(MATCH_COPY.confirmNoChange)).toBeInTheDocument();
+    expect(within(confirm).queryByText(MATCH_COPY.confirmBody)).toBeNull();
+    expect(within(confirm).queryByText(MATCH_COPY.confirmNote)).toBeNull();
+  });
+
   it("the accounts page ends with Finish, which asks first, then connects and goes back to Integration", async () => {
     const posted: string[] = [];
     api({
