@@ -69,3 +69,39 @@ describe("proxy without a token", () => {
     expect(html).not.toMatch(/url=[^"]*&(?!amp;)/); // every & escaped in the attribute
   });
 });
+
+// A Next.js client fetch (a <Link> prefetch or a soft navigation: `Sec-Fetch-Mode: cors`) must not
+// follow a redirect to accounts-api: the cross-origin redirect makes the browser send a CORS
+// preflight to /handoff/minty-web, which answers 405 (known-gaps, 2026-12-25). An empty answer
+// instead makes Next load the same address as a full page, and that one is redirected.
+describe("proxy without a token, for a Next.js client fetch", () => {
+  function clientFetch(url: string, extra: Record<string, string> = {}) {
+    return new NextRequest(url, { headers: { "sec-fetch-mode": "cors", ...extra } });
+  }
+
+  it("answers a prefetch with an empty 204, never a redirect", () => {
+    const res = proxy(clientFetch("http://localhost:3000/entities", { "sec-fetch-dest": "empty" }));
+    expect(res.status).toBe(204);
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("answers a soft navigation the same way, so Next does a full page load", () => {
+    const res = proxy(clientFetch("http://localhost:3000/subscription?tab=1"));
+    expect(res.status).toBe(204);
+    expect(res.headers.get("location")).toBeNull();
+  });
+
+  it("on a preview-set host too", () => {
+    const res = proxy(clientFetch("https://pr-feat-x-my.dailyminty.com/subscription"));
+    expect(res.status).toBe(204);
+  });
+
+  it("still redirects a page load, and a request that does not say (an older browser)", () => {
+    const nav = new NextRequest("http://localhost:3000/entities", {
+      headers: { "sec-fetch-mode": "navigate" },
+    });
+    expect(proxy(nav).status).toBe(307);
+    expect(proxy(new NextRequest("http://localhost:3000/entities")).status).toBe(307);
+  });
+});
