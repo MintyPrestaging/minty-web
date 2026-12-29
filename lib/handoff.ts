@@ -50,6 +50,17 @@ let navigate: Navigate = defaultNavigate;
 let redirecting = false;
 
 /**
+ * The page is on its way to accounts-api (the hand-off, or sign-in after an ended session): a call
+ * still to go out would carry no token - the cookie is cleared - and only draw a 401 (TESTING
+ * 2026-12-29: the entity list left a company's token for a fresh one and the Terms check and the
+ * profile read, already on their way, drew 2 x 401 before the redeem). `lib/apiClient.ts` sends
+ * nothing then.
+ */
+export function leavingForHandoff(): boolean {
+  return redirecting;
+}
+
+/**
  * Send the browser to Flask for a fresh token, once. Several requests in flight fail together
  * on an expired token, and each one reassigning `location.href` while the first navigation is
  * already under way is how a redirect turns into a flicker.

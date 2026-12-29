@@ -108,8 +108,11 @@ describe("apiFetch", () => {
     window.history.replaceState({}, "", "/subscription/billing?page=2");
     fetchMock.mockResolvedValue(reply(401, { error: "Unauthorized" }));
 
-    await expect(apiFetch("/api/me/invoices")).rejects.toMatchObject({ status: 401 });
-    await expect(apiFetch("/api/me/subscriptions")).rejects.toMatchObject({ status: 401 });
+    // two calls in flight together (a call made once the page is leaving sends nothing)
+    await Promise.all([
+      expect(apiFetch("/api/me/invoices")).rejects.toMatchObject({ status: 401 }),
+      expect(apiFetch("/api/me/subscriptions")).rejects.toMatchObject({ status: 401 }),
+    ]);
 
     expect(getAuth()).toBeNull();
     expect(navigated).toHaveLength(1);
@@ -151,11 +154,13 @@ describe("apiFetch", () => {
       window.history.replaceState({}, "", "/subscription/billing?account=acc-1");
       fetchMock.mockResolvedValue(reply(401, { error: "Unauthorized" }));
 
-      for (const id of ["in_1", "in_2"]) {
-        await expect(apiFetchBlob(`/api/me/invoices/${id}/pdf`)).rejects.toMatchObject({
-          status: 401,
-        });
-      }
+      await Promise.all(
+        ["in_1", "in_2"].map((id) =>
+          expect(apiFetchBlob(`/api/me/invoices/${id}/pdf`)).rejects.toMatchObject({
+            status: 401,
+          }),
+        ),
+      );
 
       expect(getAuth()).toBeNull();
       expect(navigated).toHaveLength(1);

@@ -100,6 +100,11 @@ Subscriptions_ **trades it for an unscoped one** (2026-09-29): `lib/auth.ts::isE
 says the stored token names a company, and `lib/handoff.ts::redirectToHandoff(next)` - the
 same re-handoff a lapsed token takes, asked with no `entity_id` - clears the cookies and has
 Flask mint the payer's token, back through `/landing`. This app still mints nothing.
+Once the page is leaving for that hand-off (or for sign-in after an ended session), a call not yet
+sent goes nowhere and never settles (`lib/handoff.ts::leavingForHandoff`, checked in
+`lib/apiClient.ts` after the renewal): the cookie is cleared, so it would only draw a tokenless 401
+(TESTING 2026-12-29: the entity list in a fresh tab, holding a company's token, left for the
+payer's, and the Terms check and the profile read drew 2 x 401 before the redeem).
 
 ## The gate (`proxy.ts`)
 

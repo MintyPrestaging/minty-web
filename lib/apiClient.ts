@@ -30,7 +30,7 @@ import { noteFailure, tabSessionId, uuid } from "@minty/shared/tracker";
 
 import { getAuth } from "@/lib/auth";
 import { env } from "@/lib/env";
-import { noteAnswered, redirectToHandoff, sessionExpired } from "@/lib/handoff";
+import { leavingForHandoff, noteAnswered, redirectToHandoff, sessionExpired } from "@/lib/handoff";
 import { renewSoon } from "@/lib/renew";
 import { isSessionExpired } from "@/lib/sessionExpired";
 import { termsRefused } from "@/lib/termsRefused";
@@ -137,6 +137,9 @@ async function request(
   const { entityId, json, form, query, headers: extraHeaders, ...rest } = init;
   // a token in its last minutes is renewed first (lib/renew.ts, 2026-12-25), never a reload
   await renewSoon();
+  // the page is leaving for a fresh token: nothing goes out tokenless, and nothing settles - there
+  // is no page left to tell (lib/handoff.ts, leavingForHandoff)
+  if (leavingForHandoff()) return new Promise<never>(() => {});
   const auth = getAuth();
 
   const headers = new Headers(extraHeaders);

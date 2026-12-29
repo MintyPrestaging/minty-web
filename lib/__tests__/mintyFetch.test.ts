@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, mintyFetch } from "@/lib/apiClient";
 import { setAuth } from "@/lib/auth";
 import { env } from "@/lib/env";
-import { _resetHandoffForTests } from "@/lib/handoff";
+import { _resetHandoffForTests, redirectToHandoff } from "@/lib/handoff";
 
 const TOKEN = "h.eyJ1c2VyX2lkIjoidTEifQ.s";
 const fetchMock = vi.fn<typeof fetch>();
@@ -25,6 +25,23 @@ describe("mintyFetch", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     _resetHandoffForTests();
+  });
+
+  it("sends nothing once the page is leaving for the hand-off", async () => {
+    // TESTING 2026-12-29: in a fresh tab the entity list found the cookie's token was a company's,
+    // cleared it and left for a fresh one; the Terms check and the profile read, already on their
+    // way, went out with no token and drew 2 x 401 before the redeem
+    setAuth(TOKEN, "e1", "Olive Shop");
+    window.history.replaceState({}, "", "/entities");
+    redirectToHandoff("/entities");
+
+    const settled = vi.fn();
+    void mintyFetch("/api/me/terms", { onUnauthorized: "reject" }).then(settled, settled);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(settled).not.toHaveBeenCalled(); // the page is going: no error to draw either
+    expect(navigate).toHaveBeenCalledTimes(1);
   });
 
   it("calls Flask with the bearer and the query, and no X-Entity-Id", async () => {
