@@ -579,6 +579,32 @@ describe("an account", () => {
     ]);
   });
 
+  it("a contact archived in Xero is listed archived with its badge and no Restore", async () => {
+    // Tonari's "Cash Memo" (the user, 2026-12-29): it is restored in Xero, not here
+    const memo = {
+      ...contacts().contacts[0],
+      id: "c-memo",
+      name: "Cash Memo",
+      in_xero: true,
+      archived_in_xero: true,
+    };
+    api({
+      "GET /api/me/company/accounts": () => json(accounts()),
+      "GET /api/me/company/contacts": () =>
+        json(contacts({ xero_live: true, archived_contacts: [memo] })),
+    });
+    show();
+    await loaded();
+    const user = userEvent.setup();
+    const people = card("Contacts");
+    await user.click(people.getByRole("button", { name: "Archived contacts (1)" }));
+    expect(people.getByText("Archived in Xero")).toBeInTheDocument();
+    expect(
+      people.getByText("Restore it in Xero, and it comes back here after the next sync."),
+    ).toBeInTheDocument();
+    expect(people.queryByRole("button", { name: "Restore Cash Memo" })).toBeNull();
+  });
+
   it("an unused one asks first, then is deleted", async () => {
     api({
       "GET /api/me/company/accounts": () => json(accounts()),

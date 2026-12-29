@@ -64,6 +64,7 @@ import type {
 } from "@/features/company-settings/api/chart";
 import {
   accountProblems,
+  ARCHIVED_IN_XERO_CONTACT,
   contactProblem,
   deleteNote,
   GONE_FROM_XERO,
@@ -248,7 +249,8 @@ function InlineForm({
   );
 }
 
-/** The rows the company archived (the user, 2026-11-27), folded under the list: each with Restore. */
+/** The rows the company archived (the user, 2026-11-27), folded under the list: each with Restore.
+ * `aside`: a row's badge and line (a contact archived in Xero, restored there - the user, 2026-12-29). */
 function ArchivedList<T extends { id: string }>({
   label,
   rows,
@@ -256,6 +258,7 @@ function ArchivedList<T extends { id: string }>({
   canRestore,
   busy,
   onRestore,
+  aside,
 }: {
   label: string;
   rows: T[];
@@ -263,6 +266,7 @@ function ArchivedList<T extends { id: string }>({
   canRestore: (row: T) => boolean;
   busy: boolean;
   onRestore?: (row: T) => void;
+  aside?: (row: T) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const listId = useId();
@@ -289,6 +293,7 @@ function ArchivedList<T extends { id: string }>({
               <span className="min-w-0 flex-1 text-[14.5px] [overflow-wrap:anywhere] text-set-mute">
                 {title(row)}
               </span>
+              {aside ? aside(row) : null}
               {onRestore && canRestore(row) ? (
                 <button
                   type="button"
@@ -1085,9 +1090,17 @@ export function ContactsCard({
           label="Archived contacts"
           rows={read.archived_contacts ?? []}
           title={(c) => c.name}
-          canRestore={(c) => may.add && mayArchiveContact(c)}
+          canRestore={(c) => may.add && mayArchiveContact(c) && !c.archived_in_xero}
           busy={busy}
           onRestore={onRestore}
+          aside={(c) =>
+            c.archived_in_xero ? (
+              <span className="flex w-full min-w-0 flex-wrap items-center gap-2">
+                <Badge>Archived in Xero</Badge>
+                <span className="text-[12.5px] text-set-ink-2">{ARCHIVED_IN_XERO_CONTACT}</span>
+              </span>
+            ) : null
+          }
         />
       )}
     </SettingsCard>

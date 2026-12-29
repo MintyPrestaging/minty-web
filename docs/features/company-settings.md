@@ -414,7 +414,10 @@ never from a role. Viewing is cashier and up; changing is accountant and up.
   API's sentence.
 - **Archived rows** (the reads' `archived_accounts` / `archived_contacts`): folded under each list as
   "Archived accounts (N)" / "Archived contacts (N)", each with **Restore** (`POST .../<id>/restore`; the
-  add right; an account not while live; contacts as the table above).
+  add right; an account not while live; contacts as the table above). **A contact archived in Xero**
+  (the read's `archived_in_xero`; Tonari's "Cash Memo", the user 2026-12-29) is listed there too, with the
+  badge "Archived in Xero" and "Restore it in Xero, and it comes back here after the next sync."
+  (`ARCHIVED_IN_XERO_CONTACT`), and no Restore: it comes back with the sync once restored in Xero.
 - **A row linked to Xero while Xero is off** (disconnected; the reads' `xero_live` false and
   `matching_open` false; the user, 2026-11-27): it carries no Xero tag (nor while connected: "Linked to Xero" / "In Xero" until the user, 2026-12-11), it
   has Edit and Delete (a contact: Edit and Archive) like Minty's own, and the card says "Xero is disconnected, so you can change accounts

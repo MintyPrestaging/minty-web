@@ -75,6 +75,9 @@ export type Contact = {
   used_note?: string | null;
   /** Used, and may be archived instead (not one daily closing uses). */
   can_archive?: boolean;
+  /** Archived in Xero (its Xero copy reads ARCHIVED): listed archived, restored in Xero only (the
+   * user, 2026-12-29). An older API omits it. */
+  archived_in_xero?: boolean;
 };
 
 export type ContactsRead = {

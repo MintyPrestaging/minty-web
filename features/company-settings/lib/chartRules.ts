@@ -95,6 +95,11 @@ export function usedNote(name: string): string {
 export const GONE_FROM_XERO =
   "This account is archived in Xero. Please check it in Xero, then map this account to the one you want to use.";
 
+/** A contact archived in Xero, under Archived contacts (the user, 2026-12-29): Xero's API can't
+ * unarchive a contact, so it comes back with the sync once restored in Xero. */
+export const ARCHIVED_IN_XERO_CONTACT =
+  "Restore it in Xero, and it comes back here after the next sync.";
+
 /** "A", "A and B", "A, B and C". */
 function and(names: string[]): string {
   return names.length < 2
