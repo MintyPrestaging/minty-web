@@ -620,6 +620,9 @@ describe("PettyCashSettingsScreen", () => {
       card("Delivery").getByText("That name is too long. Keep it to 74 characters or fewer."),
     ).toBeInTheDocument();
     expect(picker).toHaveAttribute("aria-invalid", "true");
+    // no "+ Add" for a name with a problem, so the list shuts (TESTING 2026-12-30)
+    expect(card("Delivery").queryByRole("option", { name: /^\+ Add / })).toBeNull();
+    expect(picker).toHaveAttribute("aria-expanded", "false");
     await user.clear(picker);
     await user.type(picker, "foodpanda");
     expect(card("Delivery").getByText("foodpanda is already on the list.")).toBeInTheDocument();

@@ -479,16 +479,19 @@ function AddRow({
     if (!q) out.push({ key: "hint", label: METHOD_HINT, info: true });
     out.push(...offered.map((m) => ({ key: m.id, label: m.name })));
     const known = (n: string) => n.trim().toLowerCase() === q.toLowerCase();
+    // a name with a problem (too long, on either list): no "+ Add" and no "No matching" line, so
+    // with nothing to pick the list shuts and the sentence under the field stays in view (at 360 px
+    // the list covered it; TESTING 2026-12-30 found "+ Add" still offered for a name too long)
+    const refused = q && methodNameProblem(q, methods, ADD_NAME_MAX, undefined, other);
     if (
       q &&
+      !refused &&
       !available.some((m) => known(m.name)) &&
       !methods.some((m) => known(m.name)) &&
       !other.methods.some((m) => known(m.name))
     )
       out.push({ key: OTHER, label: `+ Add '${q}' as a new method` });
-    // a name with a problem: no "No matching" line, so with nothing to pick the list shuts and the
-    // sentence under the field stays in view (at 360 px the list covered it, 2026-12-30)
-    if (q && !offered.length && !methodNameProblem(q, methods, ADD_NAME_MAX, undefined, other))
+    if (q && !offered.length && !refused)
       out.push({ key: "none", label: `No matching ${kind.noun} found`, info: true });
     return out;
   }
