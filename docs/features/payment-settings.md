@@ -35,14 +35,14 @@ does - so the two tables no longer drift after a save here.
 **Payment Account Code** ("Only selected account code will appear when adding a payment in
 Payment." - the old copy, kept), in a `SettingsCard`, folding under a 44px chevron. It opens
 locked until **Edit** (the user, 2026-12-30; `company-settings.md`, "Cards locked until Edit"):
-ticks and Select all are off and Save is hidden until Edit; then Save Changes + Cancel (Cancel
+ticks and Select all are off and Save is hidden until Edit; then Save changes + Cancel (Cancel
 puts the saved ticks back and drops the draft; a full save locks the card). Read-only people get
 no Edit and no Save. The card holds:
 
 - the search ("Search account code"), "Select all" for the rows shown (mixed when some are
   ticked; re-applied on fold and load), each row "<code> - <name>" as a 44px `<label>`, the list
   scrolling inside its own box;
-- **Save Changes** inside the card, off with nothing changed ("No changes to save yet" beside it)
+- **Save changes** inside the card, off with nothing changed ("No changes to save yet" beside it)
   and off with nothing ticked ("Pick at least one account code." beside it, `aria-describedby`).
   A save sends the rows turning ON first, then OFF (each batch `Promise.allSettled`), so it never
   passes through nothing ticked; the API refuses unticking the last one (409 "Keep at least one

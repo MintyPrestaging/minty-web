@@ -741,7 +741,7 @@ test.describe("petty cash settings", () => {
         "You have view-only access to these settings. Ask an Accountant or Admin to make changes.",
       ),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Save Changes" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
     await expect(page.getByRole("combobox", { name: "Method" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^(Move|Delete|Remove|Edit) / })).toHaveCount(0);
     // the names are text, and no pencil
@@ -815,7 +815,7 @@ test.describe("petty cash settings", () => {
     ["Select the Director or Responsible person for the cash difference", 0, "Tess Tester"],
   ];
   const saveIn = (page: Page, title: string) =>
-    card(page, title).getByRole("button", { name: "Save Changes" });
+    card(page, title).getByRole("button", { name: "Save changes" });
   const pickFrom = async (page: Page, sub: string, option: RegExp, nth = 0) => {
     await picker(page, sub, nth).click();
     await card(page, MAPPING).getByRole("option", { name: option }).first().click();
@@ -834,7 +834,7 @@ test.describe("petty cash settings", () => {
     }
     await expect(card(page, MAPPING).getByRole("combobox")).toHaveCount(0);
     await expect(card(page, CODES).getByRole("checkbox")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Save Changes" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
     await expect(card(page, MAPPING).getByRole("link", { name: "Integration" })).toHaveAttribute(
       "href",
       `${HUB_SETTINGS}/integration`,
@@ -1011,10 +1011,10 @@ test.describe("petty cash settings", () => {
     ]);
   });
 
-  // A new contact waits for Save Changes (2026-11-20): Create only holds and chooses it; Save
+  // A new contact waits for Save changes (2026-11-20): Create only holds and chooses it; Save
   // Changes creates it through accounts-api, then saves the mapping with its id.
   for (const width of [360, 1440]) {
-    test(`adding a new contact: the offer, the New Contact box, held and chosen, created on Save Changes, at ${width}px`, async ({
+    test(`adding a new contact: the offer, the New Contact box, held and chosen, created on Save changes, at ${width}px`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 });
@@ -1078,7 +1078,7 @@ test.describe("petty cash settings", () => {
     });
   }
 
-  test("a new contact the API refuses on Save Changes says its sentence; nothing else is saved", async ({
+  test("a new contact the API refuses on Save changes says its sentence; nothing else is saved", async ({
     page,
   }) => {
     const sent = await open(page, initialState({ xero: xeroState() }), (s) =>

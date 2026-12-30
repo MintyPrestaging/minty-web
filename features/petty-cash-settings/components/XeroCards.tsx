@@ -88,7 +88,7 @@ export type Call = <T>(
 const ADD = "__add__";
 /** A contact picker's note, shown as the list opens (onboarding's wording). */
 export const CONTACT_HINT = "Type a contact name to add a new contact";
-/** A new contact held by the mapping until Save Changes (2026-11-20): its id until it is created. */
+/** A new contact held by the mapping until Save changes (2026-11-20): its id until it is created. */
 const NEW_CONTACT = "new:";
 export const heldContactNote = (name: string) =>
   `${name} is new. It's created when you save your changes.`;
@@ -266,7 +266,7 @@ export function XeroMappingCard({
 
 /**
  * The mapping's pickers. "+ Add '<name>' as a new contact" and Create only hold the contact here
- * (2026-11-20): it joins the contact pickers and is chosen, and nothing is sent. Save Changes first
+ * (2026-11-20): it joins the contact pickers and is chosen, and nothing is sent. Save changes first
  * creates each held contact that is chosen (`POST /api/me/company/contacts`), puts its id into the
  * mapping, then saves the mapping; a refused creation stops there with its sentence, the card still
  * holding everything.
@@ -303,7 +303,7 @@ function MappingForm({
 }) {
   const ids = useId();
   const idOf = (key: MappingKey) => `${ids}-${key}`;
-  // the lists grow by a contact added here (held until Save Changes)
+  // the lists grow by a contact added here (held until Save changes)
   const [fields, setFields] = useState(initial);
   const [held, setHeld] = useState<XeroOption[]>([]);
   const fresh = useRef(0);
@@ -425,7 +425,7 @@ function MappingForm({
     };
   }
 
-  /** Create: the contact is held here and chosen - nothing is sent until Save Changes. A name
+  /** Create: the contact is held here and chosen - nothing is sent until Save changes. A name
    * already on the contact lists is that contact. */
   function createContact() {
     if (!adding || busy) return;
@@ -724,7 +724,7 @@ function MappingForm({
       {live ? (
         <div className="flex flex-wrap items-center gap-3 border-t border-set-line pt-4">
           <button type="submit" disabled={!changed || busy} className={SETTINGS_PRIMARY}>
-            Save Changes
+            Save changes
           </button>
           <CancelButton
             disabled={busy}
@@ -994,7 +994,7 @@ function CodesForm({
             aria-describedby={problem ? hintId : undefined}
             className={SETTINGS_PRIMARY}
           >
-            Save Changes
+            Save changes
           </button>
           <CancelButton
             disabled={busy}

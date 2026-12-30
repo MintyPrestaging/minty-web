@@ -121,7 +121,7 @@ function show() {
 
 const tick = (seed: Seed) =>
   screen.getByRole("checkbox", { name: `Include ${labelOf(seed)} in payment account dropdown` });
-const saveButton = () => screen.getByRole("button", { name: /Save Changes/ });
+const saveButton = () => screen.getByRole("button", { name: /Save changes/ });
 const toastText = () => document.querySelector("[data-toast-type]")?.textContent ?? "";
 const codes = () => screen.findByRole("list", { name: "Account codes" });
 /** The codes read, then the card's Edit pressed (the user, 2026-12-30: locked until Edit). */
@@ -196,7 +196,7 @@ describe("without a live Xero connection", () => {
     expect(await screen.findByRole("searchbox")).toBeInTheDocument();
     expect(screen.queryByText(/Xero isn't connected/)).toBeNull();
     await unlocked();
-    expect(screen.getByRole("button", { name: /Save Changes/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Save changes/ })).toBeInTheDocument();
     const read = asked().find((u) => new URL(u).pathname === "/api/v1/entity-bill-accounts/");
     expect(read).toContain("sync_chart=false");
     expect(read).toContain("include_inactive=true");
@@ -246,7 +246,7 @@ describe("without a live Xero connection", () => {
 
     await screen.findByText(/Xero isn't connected/);
     expect(screen.queryByRole("searchbox")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Save Changes/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Save changes/ })).toBeNull();
   });
 
   it("a failed status read is a failed read, never 'not connected'", async () => {
@@ -366,7 +366,7 @@ describe("with Xero connected", () => {
     await userEvent.click(fold);
     expect(fold).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("list", { name: "Account codes" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Save Changes/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Save changes/ })).toBeNull();
     await userEvent.click(fold);
     expect(await codes()).toBeInTheDocument();
   });
@@ -401,7 +401,7 @@ describe("Save", () => {
     await waitFor(() => expect(saved).toEqual([{ id: "account-310", is_active: true }]));
     await waitFor(() => expect(toastText()).toContain("Payment settings updated successfully"));
     // saved: the card locks again (the user, 2026-12-30)
-    expect(screen.queryByRole("button", { name: /Save Changes/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Save changes/ })).toBeNull();
   });
 
   it("sends the ticks ON before the ticks OFF", async () => {
@@ -489,11 +489,11 @@ describe("locked until Edit (the user, 2026-12-30)", () => {
     expect(
       screen.getByRole("checkbox", { name: "Select all visible account codes" }),
     ).toBeDisabled();
-    expect(screen.queryByRole("button", { name: /Save Changes/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Save changes/ })).toBeNull();
     expect(document.querySelector("[data-editing]")).toBeNull();
   });
 
-  it("Edit: a teal edge, live ticks, Save Changes and Cancel; Edit itself goes", async () => {
+  it("Edit: a teal edge, live ticks, Save changes and Cancel; Edit itself goes", async () => {
     serve();
     show();
     await unlocked();
@@ -518,7 +518,7 @@ describe("locked until Edit (the user, 2026-12-30)", () => {
 
     expect(tick(ACCOUNTS[2])).not.toBeChecked();
     expect(tick(ACCOUNTS[2])).toBeDisabled();
-    expect(screen.queryByRole("button", { name: /Save Changes/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Save changes/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Edit Payment Account Code" })).toHaveFocus();
     expect(saved).toEqual([]);
   });
@@ -536,7 +536,7 @@ describe("locked until Edit (the user, 2026-12-30)", () => {
     await userEvent.click(tick(ACCOUNTS[2])); // back as saved
     await userEvent.click(tick(ACCOUNTS[1])); // 260 off: this one goes through
     await userEvent.click(saveButton());
-    await waitFor(() => expect(screen.queryByRole("button", { name: /Save Changes/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Save changes/ })).toBeNull());
     expect(tick(ACCOUNTS[0])).toBeDisabled();
   });
 });
@@ -559,7 +559,7 @@ describe("somebody who may not change these", () => {
     ).toBeDisabled();
     // no Edit, so no Save (the user, 2026-12-30: the card is locked until Edit)
     expect(screen.queryByRole("button", { name: "Edit Payment Account Code" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Save Changes/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Save changes/ })).toBeNull();
   });
 
   it("is told plainly when they are not a member of the company at all", async () => {
@@ -572,7 +572,7 @@ describe("somebody who may not change these", () => {
       screen.getByText("Read-only access — you are not a member of this entity."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit Payment Account Code" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Save Changes/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Save changes/ })).toBeNull();
   });
 
   it("the server's answer wins over whatever the token says", async () => {
@@ -582,7 +582,7 @@ describe("somebody who may not change these", () => {
 
     await codes();
     expect(tick(ACCOUNTS[0])).toBeDisabled();
-    expect(screen.queryByRole("button", { name: /Save Changes/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Save changes/ })).toBeNull();
     expect(asked()).toContainEqual(expect.stringContaining("/api/v1/entity-bill-accounts/rights"));
   });
 
@@ -703,7 +703,7 @@ describe("auto-saved draft of the ticks", () => {
     await codes();
     await waitFor(() => expect(tick(ACCOUNTS[2])).toBeChecked());
     // a draft put back opens its card by itself, a render after the ticks (the user, 2026-12-30)
-    expect(await screen.findByRole("button", { name: /Save Changes/ })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: /Save changes/ })).toBeEnabled();
     expect(screen.queryByText(/unsaved changes/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Restore" })).toBeNull();
   });

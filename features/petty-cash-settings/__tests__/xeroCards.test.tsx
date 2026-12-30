@@ -220,9 +220,9 @@ describe("a Xero company without a live connection (owner, 2026-11-12)", () => {
     );
     expect(contacts.getAllByRole("combobox")).toHaveLength(3);
     expect(screen.queryByText(/Xero isn.t connected/)).not.toBeInTheDocument();
-    // locked until Edit (the user, 2026-12-30): Save Changes comes with it
+    // locked until Edit (the user, 2026-12-30): Save changes comes with it
     fireEvent.click(screen.getByRole("button", { name: "Edit Account mapping" }));
-    expect(screen.getByRole("button", { name: "Save Changes" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
   });
 });
 

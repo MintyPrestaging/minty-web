@@ -19,7 +19,7 @@
  *   user, 2026-11-24), stale - dropped silently, never put back - once the saved ticks changed;
  *   removed by a Save that went through and by "Discard changes".
  * - Locked until Edit (the user, 2026-12-30; `components/ui/settingsEdit.tsx`): the ticks are
- *   live and Save Changes shows only after Edit; Cancel puts the saved ticks back, and a Save that
+ *   live and Save changes shows only after Edit; Cancel puts the saved ticks back, and a Save that
  *   went through locks the card again.
  */
 
@@ -61,7 +61,7 @@ export const PAYMENT_SETTINGS_COPY = {
   loadFailed: "I couldn't load your account codes. Mind refreshing the page?",
   empty: "No account codes yet. Your entity's expense accounts show here once they're added.",
   noMatch: "No codes match your search.",
-  save: "Save Changes",
+  save: "Save changes",
   saving: "Saving…",
   unchanged: "No changes to save yet",
   noneTicked: "Pick at least one account code.",

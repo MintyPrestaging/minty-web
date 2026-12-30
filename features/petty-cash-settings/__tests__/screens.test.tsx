@@ -736,7 +736,7 @@ describe("PettyCashSettingsScreen", () => {
       name: /Select account code for cash sales/,
     });
     expect(sales).toHaveValue("Sales - 200");
-    const save = mapping.getByRole("button", { name: "Save Changes" });
+    const save = mapping.getByRole("button", { name: "Save changes" });
     expect(save).toBeDisabled();
     expect(save.className).toBe(SETTINGS_PRIMARY);
     // the Deposit Bank Account never offers the Petty Cash Account's bank
@@ -753,7 +753,7 @@ describe("PettyCashSettingsScreen", () => {
     expect(sent("PUT /settings/xero/mapping")).toEqual([{ ...SAVED, cashsale_account: "a2" }]);
     // saved: the card locks again (the user, 2026-12-30)
     await waitFor(() =>
-      expect(card("Account mapping").queryByRole("button", { name: "Save Changes" })).toBeNull(),
+      expect(card("Account mapping").queryByRole("button", { name: "Save changes" })).toBeNull(),
     );
   });
 
@@ -782,7 +782,7 @@ describe("PettyCashSettingsScreen", () => {
     await user.clear(sales);
     await user.type(sales, "880");
     await user.click(mapping.getByRole("option", { name: /Owner Drawings/ }));
-    await user.click(mapping.getByRole("button", { name: "Save Changes" }));
+    await user.click(mapping.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByText("Account mapping saved.")).toBeInTheDocument();
     // the deposit bank (b2) goes as the addition bank, not the stored b1
     expect(sent("PUT /settings/xero/mapping")).toEqual([{ ...SAVED, cashsale_account: "a2" }]);
@@ -811,7 +811,7 @@ describe("PettyCashSettingsScreen", () => {
     ).toHaveLength(0);
     await user.click(first);
     await user.click(mapping.getByRole("option", { name: /Petty Cash/ }));
-    await user.click(mapping.getByRole("button", { name: "Save Changes" }));
+    await user.click(mapping.getByRole("button", { name: "Save changes" }));
 
     const summary = within(mapping.getByRole("alert"));
     // seven: the Cash Addition Bank Account is hidden for now (2026-12-22)
@@ -834,7 +834,7 @@ describe("PettyCashSettingsScreen", () => {
       await user.click(box);
       await user.click(mapping.getByRole("option", { name: /Tess Tester/ }));
     }
-    await user.click(mapping.getByRole("button", { name: "Save Changes" }));
+    await user.click(mapping.getByRole("button", { name: "Save changes" }));
     // Like every save: the sentence shows and the page stays (owner, 2026-11-11 - it used to leave
     // for the Petty Cash dashboard, and the sentence went with the page).
     expect(await screen.findByText("Account mapping saved.")).toBeInTheDocument();
@@ -871,7 +871,7 @@ describe("PettyCashSettingsScreen", () => {
     const advertising = await codes.findByRole("checkbox", { name: "400 - Advertising" });
     await user.click(advertising);
     expect(codes.getByText("Pick at least one account code.")).toBeInTheDocument();
-    const save = codes.getByRole("button", { name: "Save Changes" });
+    const save = codes.getByRole("button", { name: "Save changes" });
     expect(save).toBeDisabled();
     expect(save).toHaveAccessibleDescription("Pick at least one account code.");
     await user.click(codes.getByRole("checkbox", { name: "404 - Bank Fees" }));
@@ -890,7 +890,7 @@ describe("PettyCashSettingsScreen", () => {
 
     expect(await screen.findByText(READ_ONLY)).toBeInTheDocument();
     await screen.findByRole("combobox", { name: /Select Petty Cash bank account/ });
-    expect(screen.queryByRole("button", { name: "Save Changes" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Add New Method/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^(Move|Delete) / })).toBeNull();
     expect(card("Electronic").queryByRole("button", { name: "Visa" })).toBeNull();
@@ -1363,7 +1363,7 @@ describe("PettyCashSettingsScreen - each sales account's code", () => {
     const user = userEvent.setup();
     await user.click(electronic);
     await user.click(mapping.getByRole("option", { name: /Sales/ }));
-    await user.click(mapping.getByRole("button", { name: "Save Changes" }));
+    await user.click(mapping.getByRole("button", { name: "Save changes" }));
     await waitFor(() =>
       expect(sent("PUT /settings/xero/mapping")).toEqual([
         { ...SAVED, electronicsale_account: "a1" },
@@ -1544,7 +1544,7 @@ describe("PettyCashSettingsScreen - auto-saved drafts", () => {
     });
     await waitFor(() => expect(sales).toHaveValue("Owner Drawings - 880"));
     // a draft put back opens its card by itself, a render after the values (the user, 2026-12-30)
-    expect(await mapping.findByRole("button", { name: "Save Changes" })).toBeEnabled();
+    expect(await mapping.findByRole("button", { name: "Save changes" })).toBeEnabled();
     expect(screen.queryByText(/unsaved changes/)).toBeNull();
     expect(mapping.queryByRole("button", { name: "Restore" })).toBeNull();
     // the other cards keep their own drafts: none here, so nothing changes there
@@ -1569,7 +1569,7 @@ describe("PettyCashSettingsScreen - auto-saved drafts", () => {
     await pickOwnerDrawings(user);
     await wait2s();
     expect(localStorage.getItem(MAPPING)).not.toBeNull();
-    await user.click(card("Account mapping").getByRole("button", { name: "Save Changes" }));
+    await user.click(card("Account mapping").getByRole("button", { name: "Save changes" }));
     expect(await screen.findByText("Account mapping saved.")).toBeInTheDocument();
     await wait2s();
     expect(localStorage.getItem(MAPPING)).toBeNull();
@@ -1743,8 +1743,8 @@ describe("PettyCashSettingsScreen - auto-saved drafts", () => {
   });
 });
 
-// The mapping's new contact waits for Save Changes (2026-11-20): "+ Add '<name>' as a new contact"
-// and Create only add it to the pickers and choose it; Save Changes first creates it through
+// The mapping's new contact waits for Save changes (2026-11-20): "+ Add '<name>' as a new contact"
+// and Create only add it to the pickers and choose it; Save changes first creates it through
 // accounts-api's company door (Settings' contacts), puts its id into the mapping, then saves the
 // mapping. A refused creation stops there with its sentence; Discard changes drops it.
 describe("PettyCashSettingsScreen - a new contact in the mapping", () => {
@@ -1796,7 +1796,7 @@ describe("PettyCashSettingsScreen - a new contact in the mapping", () => {
     return box;
   }
 
-  it("Create only chooses it here; Save Changes creates it, then saves the mapping with its id", async () => {
+  it("Create only chooses it here; Save changes creates it, then saves the mapping with its id", async () => {
     let read = xero();
     api({
       "GET /settings": () => json(settings()),
@@ -1831,7 +1831,7 @@ describe("PettyCashSettingsScreen - a new contact in the mapping", () => {
     );
     expect(mapping.getByRole("option", { name: "Nina Ng" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    const save = mapping.getByRole("button", { name: "Save Changes" });
+    const save = mapping.getByRole("button", { name: "Save changes" });
     expect(save).toBeEnabled();
 
     await user.click(save);
@@ -1853,13 +1853,13 @@ describe("PettyCashSettingsScreen - a new contact in the mapping", () => {
     await drawn();
     const user = userEvent.setup();
     const box = await holdNina(user);
-    await user.click(card("Account mapping").getByRole("button", { name: "Save Changes" }));
+    await user.click(card("Account mapping").getByRole("button", { name: "Save changes" }));
     expect(
       await screen.findByText("You don't have permission to add contacts."),
     ).toBeInTheDocument();
     expect(sent("PUT /settings/xero/mapping")).toEqual([]);
     expect(box).toHaveValue("Nina Ng");
-    expect(card("Account mapping").getByRole("button", { name: "Save Changes" })).toBeEnabled();
+    expect(card("Account mapping").getByRole("button", { name: "Save changes" })).toBeEnabled();
   });
 
   it("a held contact holds the page; Discard changes drops it", async () => {
@@ -1912,7 +1912,7 @@ describe("PettyCashSettingsScreen - a new contact in the mapping", () => {
     const mapping = card("Account mapping");
     await waitFor(async () => expect(await customer()).toHaveValue("Nina Ng"));
     // a draft put back opens its card by itself, a render after the values (the user, 2026-12-30)
-    expect(await mapping.findByRole("button", { name: "Save Changes" })).toBeEnabled();
+    expect(await mapping.findByRole("button", { name: "Save changes" })).toBeEnabled();
     expect(writes()).toEqual([]);
   });
 });

@@ -47,7 +47,7 @@ const tick = (page: Page, code: string) => {
   });
 };
 const leaveDialog = (page: Page) => page.getByRole("dialog", { name: "Leave without saving?" });
-const saveButton = (page: Page) => page.getByRole("button", { name: "Save Changes" });
+const saveButton = (page: Page) => page.getByRole("button", { name: "Save changes" });
 const tabs = (page: Page) => page.getByRole("navigation", { name: "Settings sections" });
 const backLink = (page: Page) => page.locator("[data-back-link]").first();
 /** The history entry the tab is on (Chrome's Navigation API): shows the sentinel come and go. */

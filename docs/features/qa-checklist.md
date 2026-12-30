@@ -175,9 +175,9 @@ run" below).
       write). Turn an account with methods off and on: nothing added. No line or daily-report tag
       under the account names; each method is a bordered card. Don't Save on dev (it runs on production's data) -
       _Discard changes_.
-- [ ] **Account mapping - a new contact waits for Save Changes** (2026-11-20): "+ Add '<name>' as a
+- [ ] **Account mapping - a new contact waits for Save changes** (2026-11-20): "+ Add '<name>' as a
       new contact", Create - the picker shows it with "<name> is new. It's created when you save
-      your changes.", the other contact pickers offer it, and no request goes out. Save Changes
+      your changes.", the other contact pickers offer it, and no request goes out. Save changes
       sends `POST /api/me/company/contacts` then `PUT /settings/xero/mapping` with the new id.
       Refuse the creation (a cashier's token, or offline) - its sentence shows, no mapping save,
       the card stays changed. Leaving asks; _Discard changes_ drops the new contact.
