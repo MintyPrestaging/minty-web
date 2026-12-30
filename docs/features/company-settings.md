@@ -401,9 +401,8 @@ never from a role. Viewing is cashier and up; changing is accountant and up.
   outstanding balance - is its toast and the row stays. While live the card says "Contacts linked to Xero
   are renamed in Xero, and Minty follows. Archiving one here archives it in Xero too."
 
-- **An account's delete asks first**: "Delete <name>?" - "This can't be undone." A row linked to Xero
-  (deleted only with Xero off) adds "Xero still has it, so it comes back when you reconnect. Archive it in
-  Xero to keep it out." (`deleteNote`).
+- **An account's delete asks first**: "Delete <name>?" - "This can't be undone." (`deleteNote`). A row
+  linked to Xero (deleted only with Xero off) says the same: no mention of Xero (the user, 2026-12-30).
 - **A used account isn't deleted: Archive instead** (the user, 2026-11-27; the read's `used`,
   `used_note`, `can_archive`): its bin opens `ConfirmDialog` "Archive <name> instead?" with the API's
   sentence ("<name> is used by 12 expenses and 3 bills. Archive it instead.") and "Archived, it's left out

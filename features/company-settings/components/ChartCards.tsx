@@ -1281,7 +1281,7 @@ export function DeleteDialog({
         </>
       }
     >
-      <p className="[overflow-wrap:anywhere]">{deleteNote(row)}</p>
+      <p className="[overflow-wrap:anywhere]">{deleteNote()}</p>
     </SettingsDialog>
   );
 }

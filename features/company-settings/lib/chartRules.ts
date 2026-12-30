@@ -74,15 +74,9 @@ export function contactProblem(name: string, others: Contact[], submitted: boole
 }
 
 /** The sentence a delete's confirm adds. A row linked to Xero is deleted only with Xero off (the
- * user, 2026-11-27): Xero keeps it, so the sync brings it back at reconnect - Minty never changes the
- * customer's Xero. */
-export function deleteNote(row: { in_xero: boolean }): string {
-  const parts = ["This can't be undone."];
-  if (row.in_xero)
-    parts.push(
-      "Xero still has it, so it comes back when you reconnect. Archive it in Xero to keep it out.",
-    );
-  return parts.join(" ");
+ * user, 2026-11-27), and the confirm doesn't mention Xero then (the user, 2026-12-30). */
+export function deleteNote(): string {
+  return "This can't be undone.";
 }
 
 /** Why a used row stays: a used account or contact can't be deleted (owner, 2026-11-18). The
