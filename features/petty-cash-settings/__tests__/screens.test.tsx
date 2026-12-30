@@ -632,6 +632,9 @@ describe("PettyCashSettingsScreen", () => {
       card("Delivery").getByText("visa is already used in Electronic. Use a different name."),
     ).toBeInTheDocument();
     expect(picker).toHaveAttribute("aria-invalid", "true");
+    // nothing to pick, so the list stays shut and leaves the sentence in view (360 px, 2026-12-30)
+    expect(card("Delivery").queryByText("No matching delivery method found")).toBeNull();
+    expect(picker).toHaveAttribute("aria-expanded", "false");
     await user.click(add);
     expect(names("Delivery")).toEqual(["Foodpanda"]);
     expect(

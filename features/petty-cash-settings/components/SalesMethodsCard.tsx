@@ -486,7 +486,9 @@ function AddRow({
       !other.methods.some((m) => known(m.name))
     )
       out.push({ key: OTHER, label: `+ Add '${q}' as a new method` });
-    if (q && !offered.length)
+    // a name with a problem: no "No matching" line, so with nothing to pick the list shuts and the
+    // sentence under the field stays in view (at 360 px the list covered it, 2026-12-30)
+    if (q && !offered.length && !methodNameProblem(q, methods, ADD_NAME_MAX, undefined, other))
       out.push({ key: "none", label: `No matching ${kind.noun} found`, info: true });
     return out;
   }
