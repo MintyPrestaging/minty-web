@@ -210,22 +210,27 @@ export function catalogueOptions(available: CatalogueMethod[], query: string): C
 
 /**
  * A new or renamed method's name, checked as it is typed: longer than `max` (`ADD_NAME_MAX` or
- * `RENAME_NAME_MAX`), or already on this type's list (any case, as the API's 409) - null when
- * fine. An empty name is only "not finished", so it says nothing here; the Add that is refused for
- * it says `NAME_EMPTY`. `except` is the method being renamed, which may keep its own name.
+ * `RENAME_NAME_MAX`), already on this type's list, or on the `other` list (the user, 2026-12-30:
+ * a name is on one list only - the API looks a method up by name, so it would land on the other
+ * list), in any case, as the API's 409 - null when fine. An empty name is only "not finished", so
+ * it says nothing here; the Add that is refused for it says `NAME_EMPTY`. `except` is the method
+ * being renamed, which may keep its own name.
  */
 export function methodNameProblem(
   name: string,
   listed: SalesMethod[],
   max: number,
   except?: string,
+  other?: { title: string; methods: SalesMethod[] },
 ): string | null {
   const wanted = name.trim();
   if (!wanted) return null;
   if (wanted.length > max) return `That name is too long. Keep it to ${max} characters or fewer.`;
   const folded = wanted.toLowerCase();
-  if (listed.some((m) => m.id !== except && m.name.trim().toLowerCase() === folded))
-    return `${wanted} is already on the list.`;
+  const same = (m: SalesMethod) => m.name.trim().toLowerCase() === folded;
+  if (listed.some((m) => m.id !== except && same(m))) return `${wanted} is already on the list.`;
+  if (other?.methods.some(same))
+    return `${wanted} is already used in ${other.title}. Use a different name.`;
   return null;
 }
 

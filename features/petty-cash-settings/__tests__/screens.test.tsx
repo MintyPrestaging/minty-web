@@ -625,6 +625,18 @@ describe("PettyCashSettingsScreen", () => {
     expect(card("Delivery").getByText("foodpanda is already on the list.")).toBeInTheDocument();
     await user.click(add);
     expect(names("Delivery")).toEqual(["Foodpanda"]);
+    // a name on the other list (the user, 2026-12-30): said as typed, and + Add adds nothing
+    await user.clear(picker);
+    await user.type(picker, "visa");
+    expect(
+      card("Delivery").getByText("visa is already used in Electronic. Use a different name."),
+    ).toBeInTheDocument();
+    expect(picker).toHaveAttribute("aria-invalid", "true");
+    await user.click(add);
+    expect(names("Delivery")).toEqual(["Foodpanda"]);
+    expect(
+      card("Delivery").queryByRole("option", { name: "+ Add 'visa' as a new method" }),
+    ).toBeNull();
     // "+ Add 'Lalamove' as a new method" adds it at once; the field empties and keeps the focus
     await user.clear(picker);
     await user.type(picker, "Lalamove");

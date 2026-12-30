@@ -360,6 +360,7 @@ function SettingsBody({
       type={type}
       groups={read.sales_groups}
       methods={held.methods[type]}
+      otherMethods={held.methods[type === "electronic" ? "delivery" : "electronic"]}
       available={held.available[type]}
       permissions={held.locked ? lockedPermissions(perms) : perms}
       busy={busy !== null}
@@ -455,6 +456,7 @@ function SettingsBody({
             type={type}
             groups={read.sales_groups}
             methods={read.sales_methods[type]}
+            otherMethods={read.sales_methods[type === "electronic" ? "delivery" : "electronic"]}
             available={read.available[type]}
             permissions={perms}
             busy={busy !== null}

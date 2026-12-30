@@ -57,6 +57,8 @@ type ListProps = {
   actions: MethodActions;
   /** The API's `sales_groups`: a Non-cash company's electronic list is titled Non-cash. */
   groups?: SalesGroups;
+  /** The other type's methods: a name on that list is refused here (the user, 2026-12-30). */
+  otherMethods?: SalesMethod[];
 };
 
 /**
@@ -113,6 +115,7 @@ export function SalesMethodsList({
   busy,
   actions,
   groups,
+  otherMethods = [],
   region = false,
   required = false,
 }: ListProps & {
@@ -121,6 +124,10 @@ export function SalesMethodsList({
   required?: boolean;
 }) {
   const kind = kindFor(type, groups);
+  const other = {
+    title: kindFor(type === "electronic" ? "delivery" : "electronic", groups).title,
+    methods: otherMethods,
+  };
   const canMove = permissions.reorder_sales_methods && methods.length > 1;
   const [renaming, setRenaming] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -239,6 +246,7 @@ export function SalesMethodsList({
                   <RenameBox
                     method={method}
                     listed={methods}
+                    other={other}
                     onDone={() => setRenaming(null)}
                     onCommit={(name) => actions.rename(method, name)}
                   />
@@ -293,7 +301,14 @@ export function SalesMethodsList({
         </ul>
       ) : null}
       {permissions.add_sales_method ? (
-        <AddRow type={type} methods={methods} available={available} busy={busy} actions={actions} />
+        <AddRow
+          type={type}
+          methods={methods}
+          other={other}
+          available={available}
+          busy={busy}
+          actions={actions}
+        />
       ) : null}
     </div>
   );
@@ -306,6 +321,9 @@ export function SalesMethodsList({
   );
 }
 
+/** The other type's list, by its title: a name there is refused here (the user, 2026-12-30). */
+type OtherList = { title: string; methods: SalesMethod[] };
+
 const ROW_BUTTON =
   "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] text-set-mute transition-colors enabled:hover:bg-set-pill enabled:hover:text-set-ink disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus";
 
@@ -313,18 +331,20 @@ const ROW_BUTTON =
 function RenameBox({
   method,
   listed,
+  other,
   onDone,
   onCommit,
 }: {
   method: SalesMethod;
   listed: SalesMethod[];
+  other: OtherList;
   onDone: () => void;
   onCommit: (name: string) => Promise<boolean>;
 }) {
   const [text, setText] = useState(method.name);
   const box = useRef<HTMLInputElement>(null);
   const problemId = useId();
-  const problem = methodNameProblem(text, listed, RENAME_NAME_MAX, method.id);
+  const problem = methodNameProblem(text, listed, RENAME_NAME_MAX, method.id, other);
   // a ref: Enter then the blur it causes must send once
   const done = useRef(false);
 
@@ -425,12 +445,14 @@ function RowHandle({
 function AddRow({
   type,
   methods,
+  other,
   available,
   busy,
   actions,
 }: {
   type: MethodType;
   methods: SalesMethod[];
+  other: OtherList;
   available: CatalogueMethod[];
   busy: boolean;
   actions: MethodActions;
@@ -442,7 +464,8 @@ function AddRow({
   const [refusedEmpty, setRefusedEmpty] = useState(false);
   const typed = text.trim();
   const problem =
-    methodNameProblem(typed, methods, ADD_NAME_MAX) ?? (refusedEmpty && !typed ? NAME_EMPTY : null);
+    methodNameProblem(typed, methods, ADD_NAME_MAX, undefined, other) ??
+    (refusedEmpty && !typed ? NAME_EMPTY : null);
 
   function focusField() {
     (document.getElementById(catalogId) as HTMLInputElement | null)?.focus();
@@ -456,7 +479,12 @@ function AddRow({
     if (!q) out.push({ key: "hint", label: METHOD_HINT, info: true });
     out.push(...offered.map((m) => ({ key: m.id, label: m.name })));
     const known = (n: string) => n.trim().toLowerCase() === q.toLowerCase();
-    if (q && !available.some((m) => known(m.name)) && !methods.some((m) => known(m.name)))
+    if (
+      q &&
+      !available.some((m) => known(m.name)) &&
+      !methods.some((m) => known(m.name)) &&
+      !other.methods.some((m) => known(m.name))
+    )
       out.push({ key: OTHER, label: `+ Add '${q}' as a new method` });
     if (q && !offered.length)
       out.push({ key: "none", label: `No matching ${kind.noun} found`, info: true });

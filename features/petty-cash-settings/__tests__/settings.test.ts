@@ -141,6 +141,24 @@ describe("a method's name, checked as it is typed", () => {
     expect(methodNameProblem(" visa ", listed, ADD_NAME_MAX)).toBe("visa is already on the list.");
   });
 
+  it("refuses a name on the other list, naming it (the user, 2026-12-30)", () => {
+    const other = {
+      title: "Delivery",
+      methods: [{ id: "d", name: "Not Used", value_name: "not_used_sales", own: true }],
+    };
+    expect(methodNameProblem(" not used ", listed, ADD_NAME_MAX, undefined, other)).toBe(
+      "not used is already used in Delivery. Use a different name.",
+    );
+    expect(methodNameProblem("Not Used", listed, RENAME_NAME_MAX, "a", other)).toBe(
+      "Not Used is already used in Delivery. Use a different name.",
+    );
+    // this list's own clash is said first
+    expect(methodNameProblem("visa", listed, ADD_NAME_MAX, undefined, other)).toBe(
+      "visa is already on the list.",
+    );
+    expect(methodNameProblem("Keeta", listed, ADD_NAME_MAX, undefined, other)).toBeNull();
+  });
+
   it("lets a rename keep its own name", () => {
     expect(methodNameProblem("VISA", listed, RENAME_NAME_MAX, "a")).toBeNull();
     expect(methodNameProblem("Octopus", listed, RENAME_NAME_MAX, "a")).toBe(
