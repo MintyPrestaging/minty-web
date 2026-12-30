@@ -419,7 +419,7 @@ test.describe("payment settings: leave without saving", () => {
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Discard changes" }).click();
 
-    await expect(page).toHaveURL(/\/terms$/);
+    await expect(page).toHaveURL(/\/maintenance$/);
     await expect(leaveDialog(page)).toHaveCount(0);
     expect(run.prompts).toEqual([]);
   });
@@ -436,7 +436,7 @@ test.describe("payment settings: leave without saving", () => {
     await expect.poll(() => historyIndex(page)).toBe(before); // the sentinel taken off
 
     await page.goBack();
-    await expect(page).toHaveURL(/\/terms$/);
+    await expect(page).toHaveURL(/\/maintenance$/);
     await expect(leaveDialog(page)).toHaveCount(0);
     expect(run.prompts).toEqual([]);
   });
