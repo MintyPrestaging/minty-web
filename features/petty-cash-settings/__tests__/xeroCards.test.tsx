@@ -220,6 +220,8 @@ describe("a Xero company without a live connection (owner, 2026-11-12)", () => {
     );
     expect(contacts.getAllByRole("combobox")).toHaveLength(3);
     expect(screen.queryByText(/Xero isn.t connected/)).not.toBeInTheDocument();
+    // locked until Edit (the user, 2026-12-30): Save Changes comes with it
+    fireEvent.click(screen.getByRole("button", { name: "Edit Account mapping" }));
     expect(screen.getByRole("button", { name: "Save Changes" })).toBeInTheDocument();
   });
 });
@@ -317,6 +319,7 @@ describe("a contact picker tells the person they can type to add (owner, 2026-11
 
   it("shows the note as soon as the list opens, and the add row once a new name is typed", () => {
     render(<XeroMappingCard {...props} load={{ kind: "ready", read: xeroWithContacts() }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit Account mapping" }));
     const box = screen.getByRole("combobox", { name: /Customer contact/ });
     fireEvent.focus(box);
     expect(screen.getByText("Type a contact name to add a new contact")).toBeInTheDocument();

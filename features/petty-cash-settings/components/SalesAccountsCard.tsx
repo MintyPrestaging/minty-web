@@ -18,6 +18,7 @@ import { DraftRestore } from "@minty/shared/ui";
 
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { SETTINGS_PRIMARY } from "@/components/ui/settingsButtons";
+import { CancelButton, useCardEdit } from "@/components/ui/settingsEdit";
 
 import { Icon, PettyCashCard } from "@/features/petty-cash-settings/components/parts";
 import type { MethodActions } from "@/features/petty-cash-settings/components/SalesMethodsCard";
@@ -62,6 +63,8 @@ export type HeldLists = {
   actions: MethodActions;
   /** The ticked accounts' types: each needs at least one method (the user, 2026-12-11). */
   required: Record<MethodType, boolean>;
+  /** The card is locked (no Edit pressed, the user 2026-12-30): the methods are shown, not changed. */
+  locked: boolean;
 };
 
 /** The card's browser draft (shape 2, 2026-11-20): the ticks and the methods it holds. */
@@ -101,6 +104,8 @@ function confirmTitle(turnedOff: SalesPart[], removed: SalesMethod[]): string {
   const text = parts.join(" and ");
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}?`;
 }
+
+export const SALES_TITLE = "Sales accounts and methods";
 
 export function SalesAccountsCard({
   saved,
@@ -162,6 +167,9 @@ export function SalesAccountsCard({
   const empty = (type: MethodType) => holdsMethods && ticks[type] && !methods[type].length;
   const missing = METHOD_TYPES.some(empty);
   useEffect(() => onDirty(changes > 0), [changes, onDirty]);
+  // locked until Edit (the user, 2026-12-30)
+  const edit = useCardEdit("pc-sales", { title: SALES_TITLE, dirty: changes > 0, canEdit });
+  const live = canEdit && !!edit?.editing;
   // the ticks and methods as a browser draft, against what the API sent (lib/drafts.ts)
   const savedMark = useMemo(
     () => fingerprint({ parts: saved, methods: savedMethods }),
@@ -271,11 +279,22 @@ export function SalesAccountsCard({
     },
     actions,
     required: { electronic: ticks.electronic, delivery: ticks.delivery },
+    locked: !live,
   };
 
   const send = async () => {
     setConfirm(null);
-    if (await onSave(salesBody(ticks, holdsMethods ? methods : null, savedMethods))) draft.clear();
+    if (await onSave(salesBody(ticks, holdsMethods ? methods : null, savedMethods))) {
+      draft.clear();
+      edit?.stop();
+    }
+  };
+  /** Cancel: the saved ticks and methods back, the draft gone, the card locked. */
+  const cancel = () => {
+    setTicks(saved);
+    setMethods(heldFrom(savedMethods));
+    draft.clear();
+    edit?.stop();
   };
   const save = () => {
     if (none || missing || !changes) return;
@@ -287,10 +306,11 @@ export function SalesAccountsCard({
 
   return (
     <PettyCashCard
-      title="Sales accounts and methods"
+      title={SALES_TITLE}
       lead="Tick the accounts your business takes, then set the methods under each. Your daily report asks only for those, and at least one account stays on."
       readOnly={!canEdit}
       testId="sales-accounts"
+      edit={edit}
     >
       {draft.offer ? (
         <DraftRestore
@@ -320,9 +340,9 @@ export function SalesAccountsCard({
                 type="button"
                 role="checkbox"
                 aria-checked={on}
-                disabled={!canEdit || busy}
+                disabled={!live || busy}
                 onClick={() => toggle(key)}
-                className={`flex min-h-11 w-full min-w-0 items-center gap-3.5 rounded-[16px] px-4 py-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action disabled:cursor-default ${canEdit ? "hover:bg-set-pill/60" : ""}`}
+                className={`flex min-h-11 w-full min-w-0 items-center gap-3.5 rounded-[16px] px-4 py-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action disabled:cursor-default ${live ? "hover:bg-set-pill/60" : ""}`}
               >
                 <span
                   className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[24px] ${BADGE[key]} ${on ? "" : "opacity-60 grayscale"}`}
@@ -354,7 +374,7 @@ export function SalesAccountsCard({
           {NO_SALES_ACCOUNT}
         </p>
       ) : null}
-      {canEdit ? (
+      {live ? (
         <div className="flex flex-wrap items-center justify-end gap-3">
           <span className="text-[13px] text-set-mute">
             {changes
@@ -369,6 +389,7 @@ export function SalesAccountsCard({
           >
             Save changes
           </button>
+          <CancelButton onCancel={cancel} disabled={busy} />
         </div>
       ) : null}
 

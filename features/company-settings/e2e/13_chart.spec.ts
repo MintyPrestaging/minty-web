@@ -179,6 +179,12 @@ const toast = (page: Page, text: string) =>
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
+/** The cards open locked until Edit (the user, 2026-12-30). */
+async function editCard(page: Page, title: string): Promise<void> {
+  await page.getByRole("button", { name: `Edit ${title}` }).click();
+  await expect(page.locator(`[data-edit-card][data-editing]`)).toHaveCount(1);
+}
+
 test.describe("accounts and contacts", () => {
   test.beforeEach(async () => {
     await requireApp();
@@ -190,6 +196,7 @@ test.describe("accounts and contacts", () => {
     await page.setViewportSize({ width: 360, height: 780 });
     const sent = await arrive(page);
     const chart = page.getByRole("region", { name: "Chart of accounts" });
+    await editCard(page, "Chart of accounts");
     await expect(chart.getByRole("button", { name: "Edit 477 - Wages" })).toBeVisible();
     // no "Comes with Minty" tag on an account or a contact, and no Xero tag on a linked row (the user, 2026-12-11)
     await expect(page.getByText("Comes with Minty")).toHaveCount(0);
@@ -224,6 +231,7 @@ test.describe("accounts and contacts", () => {
     await expect(chart.getByText("478 - Fuel")).toBeVisible();
 
     const people = page.getByRole("region", { name: "Contacts" });
+    await editCard(page, "Contacts");
     await people.getByRole("button", { name: "Edit Kee Wah" }).click();
     const rename = page.getByRole("group", { name: "Rename Kee Wah" });
     await rename.getByLabel(/Name/).fill("Kee Wah Bakery");
@@ -259,9 +267,7 @@ for (const width of [360, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await arrive(page);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
-    await page.getByRole("button", { name: /Add a contact/ }).click();
-    await expect(page.getByRole("group", { name: "Add a contact" })).toBeVisible();
-    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await editCard(page, "Chart of accounts");
     await page.getByRole("button", { name: "Delete 469 - Rent" }).click();
     await expect(page.getByRole("dialog", { name: "Rent can't be deleted" })).toBeVisible();
     expect(await overflow(page)).toBeLessThanOrEqual(0);
@@ -274,6 +280,14 @@ for (const width of [360, 768, 1440]) {
     await expect(page.getByRole("link", { name: "Map Old Rent to a Xero account" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Merge 477 - Wages" })).toHaveCount(0);
     const people = page.getByRole("region", { name: "Contacts" });
+    await editCard(page, "Contacts");
+    await page.getByRole("button", { name: /Add a contact/ }).click();
+    await expect(page.getByRole("group", { name: "Add a contact" })).toBeVisible();
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await page
+      .getByRole("group", { name: "Add a contact" })
+      .getByRole("button", { name: "Cancel" })
+      .click();
     await people.getByRole("button", { name: /Merge contacts/ }).click();
     await people.getByRole("checkbox", { name: "Kee Wah" }).check();
     await people.getByRole("checkbox", { name: /^Walk-in Customer/ }).check();
@@ -307,11 +321,12 @@ for (const width of [360, 768, 1440]) {
       ),
     ).toBeVisible();
     await expect(chart.getByRole("button", { name: /^Add an account$/ })).toHaveCount(0);
-    await expect(chart.getByRole("button", { name: /^(Edit|Delete) / })).toHaveCount(0);
+    await expect(chart.getByRole("button", { name: /^(Edit|Delete) \d/ })).toHaveCount(0);
     await expect(chart.getByRole("button", { name: /^Merge / })).toHaveCount(0);
     // no "In Xero" tag on a row while connected (the user, 2026-12-11)
     await expect(page.getByText("In Xero", { exact: true })).toHaveCount(0);
     // contacts are saved in Minty first, live or not (the user, 2026-11-23)
+    await editCard(page, "Contacts");
     await expect(people.getByRole("button", { name: /Add a contact/ })).toBeVisible();
     await expect(people.getByRole("button", { name: "Edit Kee Wah" })).toBeVisible();
     await expect(people.getByRole("button", { name: "Archive Kee Wah" })).toBeVisible();

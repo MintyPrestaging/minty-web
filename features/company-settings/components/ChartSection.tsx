@@ -10,13 +10,15 @@
  * used or not (owner, 2026-12-02: like Xero; in Xero too while live). Contacts merge
  * the Xero way on their card (the user, 2026-11-25); accounts are never merged (2026-11-24).
  * Both lists are read at once; each change is the API's, its sentence shown as a toast, then both
- * are read again. General's view-only line covers it: the same roles change both.
+ * are read again. General's view-only line covers it: the same roles change both. Each card is
+ * locked until its Edit (the user, 2026-12-30): an open add / edit form or merge counts as unsaved.
  */
 
 import { useCallback, useEffect, useState } from "react";
 
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { LoadState } from "@/components/ui/SettingsShell";
+import { useCardEdit } from "@/components/ui/settingsEdit";
 import { useToast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/apiClient";
 import { useDraftScope } from "@/lib/draftScope";
@@ -87,6 +89,29 @@ export function ChartSection({ entityId, entityName }: { entityId: string; entit
   const [merge, setMerge] = useState<MergeState | null>(null);
   // the account form's browser drafts, per person and company (lib/draftScope.ts)
   const draftScope = useDraftScope(entityId);
+  // Each card's Edit is offered only when it has something to change: accounts live on Xero are
+  // changed in Xero (2026-11-23), bar an account gone from Xero to map again.
+  const ready = load.kind === "ready" ? load : null;
+  const accountsEdit = useCardEdit("accounts", {
+    title: "Chart of accounts",
+    dirty: open?.kind === "account",
+    canEdit: ready
+      ? (!ready.accounts.xero_live &&
+          (ready.accounts.permissions.add ||
+            ready.accounts.permissions.edit ||
+            ready.accounts.permissions.delete)) ||
+        ready.accounts.accounts.some((a) => a.gone_from_xero)
+      : false,
+  });
+  const contactsEdit = useCardEdit("contacts", {
+    title: "Contacts",
+    dirty: open?.kind === "contact" || merge !== null,
+    canEdit: ready
+      ? ready.contacts.permissions.add ||
+        ready.contacts.permissions.edit ||
+        ready.contacts.permissions.delete
+      : false,
+  });
 
   useEffect(() => {
     let live = true;
@@ -161,6 +186,7 @@ export function ChartSection({ entityId, entityName }: { entityId: string; entit
           <AccountsCard
             read={load.accounts}
             busy={busy}
+            edit={accountsEdit}
             // the add / edit form inline above the list (owner, 2026-11-12: no dialog)
             form={
               open?.kind === "account" ? (
@@ -192,6 +218,7 @@ export function ChartSection({ entityId, entityName }: { entityId: string; entit
           <ContactsCard
             read={load.contacts}
             busy={busy}
+            edit={contactsEdit}
             form={
               open?.kind === "contact" ? (
                 <ContactForm

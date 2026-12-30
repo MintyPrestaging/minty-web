@@ -12,6 +12,7 @@ import { useId, useState, type ReactNode } from "react";
 
 import { Glyph as Icon } from "@/components/ui/Glyph";
 import { SettingsCard } from "@/components/ui/SettingsShell";
+import type { CardEdit } from "@/components/ui/settingsEdit";
 
 // shared since 2026-11-12 (General's "Add an account" uses the same picker); the old names stay
 export { Glyph as Icon } from "@/components/ui/Glyph";
@@ -28,6 +29,7 @@ export function PettyCashCard({
   readOnly = false,
   testId,
   headerAction,
+  edit,
   children,
 }: {
   title: string;
@@ -37,6 +39,8 @@ export function PettyCashCard({
   testId: string;
   /** A button at the title's right, before the fold chevron (Add New Method, owner 2026-11-12). */
   headerAction?: ReactNode;
+  /** The card's lock (`useCardEdit`, the user 2026-12-30): Edit beside the fold, a teal edge. */
+  edit?: CardEdit;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(true);
@@ -49,9 +53,10 @@ export function PettyCashCard({
         titleId={titleId}
         lead={lead}
         readOnly={readOnly}
+        edit={edit}
         action={
           <div className="flex items-center gap-2">
-            {open ? headerAction : null}
+            {open && (!edit || edit.editing) ? headerAction : null}
             <button
               type="button"
               aria-expanded={open}

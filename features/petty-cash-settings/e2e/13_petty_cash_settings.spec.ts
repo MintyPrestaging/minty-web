@@ -356,6 +356,11 @@ const off = (page: Page, title: string, name: string) =>
   card(page, title).getByRole("button", { name: `Remove ${name} from my list` });
 const handle = (page: Page, title: string, name: string) =>
   card(page, title).getByRole("button", { name: `Move ${name}` });
+// the cards open locked until Edit (the user, 2026-12-30)
+const edit = async (page: Page, title: string) => {
+  await page.getByRole("button", { name: `Edit ${title}`, exact: true }).click();
+  await expect(card(page, title)).toHaveAttribute("data-editing", "");
+};
 
 test.describe("petty cash settings", () => {
   test.beforeEach(async () => {
@@ -390,6 +395,7 @@ test.describe("petty cash settings", () => {
     );
     await expect(rows(page, "Delivery")).toHaveText([/Foodpanda/]);
     // the add field is always there under the chips (Figma 529:675)
+    await edit(page, "Electronic");
     await expect(card(page, "Electronic").getByRole("combobox", { name: "Method" })).toBeEnabled();
     // not connected to Xero: the two Xero cards say so (their own test is below)
     await expect(page.getByText("Xero isn't connected.", { exact: false })).toHaveCount(2);
@@ -424,6 +430,7 @@ test.describe("petty cash settings", () => {
     }) => {
       await page.setViewportSize({ width, height: 900 });
       const sent = await open(page, HELD());
+      await edit(page, SALES_CARD);
       const electronic = card(page, "Electronic");
       const picker = electronic.getByRole("combobox", { name: "Method" });
       await picker.click();
@@ -460,7 +467,9 @@ test.describe("petty cash settings", () => {
         },
       ]);
       await expect(rows(page, "Electronic")).toHaveText([/Visa/, /AlipayHK/, /Octopus/]);
-      await expect(counter(page, "No changes to save yet")).toBeVisible();
+      // saved: the card locks again (the user, 2026-12-30)
+      await expect(saveSales(page)).toHaveCount(0);
+      await expect(page.getByRole("button", { name: `Edit ${SALES_CARD}` })).toBeVisible();
     });
 
     test(`taking off and deleting: no question until Save changes, then one that names both, at ${width}px`, async ({
@@ -472,6 +481,7 @@ test.describe("petty cash settings", () => {
       state.delivery = [m(FOODPANDA, "Foodpanda"), m(KEETA, "Keeta")];
       state.available = { ...state.available, delivery: [] };
       const sent = await open(page, state);
+      await edit(page, SALES_CARD);
       await off(page, "Delivery", "Foodpanda").click();
       await bin(page, "Electronic", "AlipayHK").click();
       // no question of their own: gone from the lists, the page holding them
@@ -525,6 +535,7 @@ test.describe("petty cash settings", () => {
     // the user, 2026-11-27 (as onboarding's): no second Name box; + Add adds what is typed
     await page.setViewportSize({ width: 360, height: 780 });
     const sent = await open(page, HELD());
+    await edit(page, SALES_CARD);
     const delivery = card(page, "Delivery");
     const name = delivery.getByRole("combobox", { name: "Method" });
     const add = delivery.getByRole("button", { name: "Add", exact: true });
@@ -556,6 +567,8 @@ test.describe("petty cash settings", () => {
     await expect(name).toBeFocused();
     await expect(delivery.getByRole("textbox", { name: "Name" })).toHaveCount(0);
     expect(sent).toEqual([]);
+    // the focused field's list is open over the card's buttons: close it first, as a person would
+    await page.keyboard.press("Escape");
     await saveSales(page).click();
     await expect(toast(page, "Your sales accounts and methods are saved.")).toBeVisible();
     expect(sent).toEqual([
@@ -578,6 +591,7 @@ test.describe("petty cash settings", () => {
     page,
   }) => {
     const sent = await open(page, HELD());
+    await edit(page, SALES_CARD);
     const electronic = card(page, "Electronic");
     await electronic.getByRole("button", { name: "Edit AlipayHK" }).click();
     const box = electronic.getByRole("textbox", { name: "Rename AlipayHK" });
@@ -627,6 +641,7 @@ test.describe("petty cash settings", () => {
         ? { status: 409, error: "A method with that name already exists." }
         : null,
     );
+    await edit(page, SALES_CARD);
     const electronic = card(page, "Electronic");
     await electronic.getByRole("button", { name: "Edit Visa" }).click();
     await electronic.getByRole("textbox", { name: "Rename Visa" }).fill("Visa Card");
@@ -640,6 +655,7 @@ test.describe("petty cash settings", () => {
 
   test("Minty's method has no pencil; the company's own does", async ({ page }) => {
     const sent = await open(page, HELD());
+    await edit(page, SALES_CARD);
     const delivery = card(page, "Delivery");
     await expect(delivery.getByRole("button", { name: "Edit Foodpanda" })).toHaveCount(0);
     await expect(delivery.getByRole("button", { name: "Delete Foodpanda" })).toHaveCount(0);
@@ -659,6 +675,7 @@ test.describe("petty cash settings", () => {
     page,
   }) => {
     const sent = await open(page, HELD());
+    await edit(page, SALES_CARD);
     await expect(card(page, "Electronic").getByRole("menu")).toHaveCount(0);
 
     await handle(page, "Electronic", "AlipayHK").dragTo(rows(page, "Electronic").first());
@@ -686,6 +703,7 @@ test.describe("petty cash settings", () => {
     page,
   }) => {
     const sent = await open(page, HELD());
+    await edit(page, SALES_CARD);
     await bin(page, "Electronic", "Visa").click();
     await expect(rows(page, "Electronic")).toHaveText([/AlipayHK/]);
     await page
@@ -703,6 +721,7 @@ test.describe("petty cash settings", () => {
     page,
   }) => {
     const sent = await open(page);
+    await edit(page, "Delivery");
     await off(page, "Delivery", "Foodpanda").click();
     const dialog = page.getByRole("dialog", { name: "Remove Delivery Method" });
     await expect(dialog).toContainText(
@@ -847,6 +866,7 @@ test.describe("petty cash settings", () => {
     for (const [sub, nth, value] of PICKERS)
       await expect(picker(page, sub, nth)).toHaveValue(value);
     await expect(picker(page, PICKERS[0][0])).toHaveAttribute("aria-required", "true");
+    await edit(page, MAPPING);
     await expect(saveIn(page, MAPPING)).toBeDisabled();
 
     const codes = card(page, CODES);
@@ -856,6 +876,7 @@ test.describe("petty cash settings", () => {
     await expect(
       codes.getByRole("checkbox", { name: "Select all visible account codes" }),
     ).not.toBeChecked();
+    await edit(page, CODES);
     await expect(saveIn(page, CODES)).toBeDisabled();
     await expect(page.getByText(/view-only access/)).toHaveCount(0);
     // the read asks Xero: once per page load
@@ -870,6 +891,7 @@ test.describe("petty cash settings", () => {
     page,
   }) => {
     const sent = await open(page, initialState({ xero: xeroState() }));
+    await edit(page, MAPPING);
     const mapping = card(page, MAPPING);
     // the Deposit Bank Account never offers the Petty Cash Account's bank
     await picker(page, "Select bank account to deposit excess cash").click();
@@ -893,7 +915,8 @@ test.describe("petty cash settings", () => {
       },
     ]);
     await expect(sales).toHaveValue("Owner Drawings - 880");
-    await expect(saveIn(page, MAPPING)).toBeDisabled();
+    // saved: the card locks again (the user, 2026-12-30)
+    await expect(saveIn(page, MAPPING)).toHaveCount(0);
     // not the first save: the page stays
     await expect(page).toHaveURL(new RegExp(`${SETTINGS}$`));
   });
@@ -912,6 +935,7 @@ test.describe("petty cash settings", () => {
       const sent = await open(page, initialState({ xero: xeroState() }), (s) =>
         s.path === "/settings/xero/mapping" ? { status: 422, error: sentence } : null,
       );
+      await edit(page, MAPPING);
       await pickFrom(page, "Select account code for cash sales", /Owner Drawings/);
       await saveIn(page, MAPPING).click();
       await expect(toast(page, sentence)).toBeVisible();
@@ -932,6 +956,7 @@ test.describe("petty cash settings", () => {
     await open(page, initialState({ xero: xeroState() }), (s) =>
       s.path === "/settings/xero/mapping" ? { status: 409, error: why } : null,
     );
+    await edit(page, MAPPING);
     await pickFrom(page, "Select account code for cash sales", /Owner Drawings/);
     await saveIn(page, MAPPING).click();
     await expect(toast(page, why)).toBeVisible();
@@ -941,6 +966,7 @@ test.describe("petty cash settings", () => {
     page,
   }) => {
     const sent = await open(page, initialState({ xero: xeroState({ mapping: EMPTY_MAPPING }) }));
+    await edit(page, MAPPING);
     const mapping = card(page, MAPPING);
     await expect(picker(page, PICKERS[0][0])).toHaveValue("");
     await expect(mapping.locator("[aria-invalid=true]")).toHaveCount(0);
@@ -993,6 +1019,7 @@ test.describe("petty cash settings", () => {
     }) => {
       await page.setViewportSize({ width, height: 900 });
       const sent = await open(page, initialState({ xero: xeroState() }));
+      await edit(page, MAPPING);
       const mapping = card(page, MAPPING);
       const contact = picker(page, "Select the Customer contact");
       await contact.click();
@@ -1046,7 +1073,8 @@ test.describe("petty cash settings", () => {
           body: { ...SAVED_MAPPING, ...UNSENT, cashsale_contact: NEW_CONTACT },
         },
       ]);
-      await expect(saveIn(page, MAPPING)).toBeDisabled();
+      // saved: the card locks again (the user, 2026-12-30)
+      await expect(saveIn(page, MAPPING)).toHaveCount(0);
     });
   }
 
@@ -1058,6 +1086,7 @@ test.describe("petty cash settings", () => {
         ? { status: 403, error: "You don't have permission to add contacts." }
         : null,
     );
+    await edit(page, MAPPING);
     const mapping = card(page, MAPPING);
     const contact = picker(page, "Select the Customer contact");
     await contact.click();
@@ -1075,12 +1104,14 @@ test.describe("petty cash settings", () => {
 
   test("Cancel in the New Contact box puts the picker back", async ({ page }) => {
     const sent = await open(page, initialState({ xero: xeroState() }));
+    await edit(page, MAPPING);
     const mapping = card(page, MAPPING);
     const contact = picker(page, "Select the Customer contact");
     await contact.click();
     await contact.fill("Nina Ng");
     await mapping.getByRole("option", { name: "+ Add 'Nina Ng' as a new contact" }).click();
-    await mapping.getByRole("button", { name: "Cancel" }).click();
+    // the New Contact box's Cancel - the card's own (it leaves edit) comes after it
+    await mapping.getByRole("button", { name: "Cancel" }).first().click();
     await expect(contact).toHaveValue("Walk-in Customer");
     await expect(saveIn(page, MAPPING)).toBeDisabled();
     expect(sent).toEqual([]);
@@ -1090,6 +1121,7 @@ test.describe("petty cash settings", () => {
     page,
   }) => {
     const sent = await open(page, initialState({ xero: xeroState() }));
+    await edit(page, CODES);
     const codes = card(page, CODES);
     const search = codes.getByRole("searchbox", { name: "Search account code" });
     await search.fill("bank");
@@ -1123,7 +1155,8 @@ test.describe("petty cash settings", () => {
       { method: "PUT", path: "/settings/xero/account-codes", body: { codes: ["404"] } },
     ]);
     await expect(codes.getByRole("checkbox", { name: "404 - Bank Fees" })).toBeChecked();
-    await expect(saveIn(page, CODES)).toBeDisabled();
+    // saved: the card locks again (the user, 2026-12-30)
+    await expect(saveIn(page, CODES)).toHaveCount(0);
   });
 
   test("account codes the API refuses (422) say its sentence and keep the ticks", async ({
@@ -1134,6 +1167,7 @@ test.describe("petty cash settings", () => {
         ? { status: 422, error: "Pick at least one account code." }
         : null,
     );
+    await edit(page, CODES);
     const codes = card(page, CODES);
     await codes.getByRole("checkbox", { name: "404 - Bank Fees" }).check();
     await saveIn(page, CODES).click();
@@ -1239,6 +1273,7 @@ test.describe("petty cash settings", () => {
     await handoff(page, CREDS, SETTINGS);
     const accounts = card(page, "Sales accounts and methods");
     await expect(accounts.getByRole("region", { name: "Electronic", exact: true })).toBeVisible();
+    await edit(page, SALES_CARD);
     await accounts.getByRole("checkbox", { name: /Sales - Delivery/ }).click();
     // SHOTS_DIR: the card at each width (before / after screenshots of a change)
     for (const width of [360, 720, 1440]) {
@@ -1290,6 +1325,7 @@ test.describe("petty cash settings", () => {
     }) => {
       await page.setViewportSize({ width, height: 900 });
       const sent = await open(page, initialState({ xero: xeroState() }));
+      await edit(page, MAPPING);
       const sales = picker(page, "Select account code for cash sales");
       await sales.click();
       await sales.fill("880");
@@ -1336,6 +1372,7 @@ test.describe("the sales methods on a touch phone", () => {
       page,
       initialState({ parts: { cash: true, electronic: true, delivery: true } }),
     );
+    await edit(page, "Sales accounts and methods");
     const list = rows(page, "Electronic");
     await expect(list).toHaveText([/Visa/, /AlipayHK/]);
     const [first, second] = [list.nth(0), list.nth(1)];

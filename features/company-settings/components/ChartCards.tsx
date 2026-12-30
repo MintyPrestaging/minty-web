@@ -51,6 +51,7 @@ import {
 import { Combo, type ComboRow } from "@/components/ui/Combo";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { SettingsCard, SettingsDialog } from "@/components/ui/SettingsShell";
+import { DoneButton, type CardEdit } from "@/components/ui/settingsEdit";
 import { Tick } from "@/components/ui/Tick";
 
 import type {
@@ -377,9 +378,12 @@ export function AccountsCard({
   onDelete,
   onRestore,
   mapHref,
+  edit,
 }: {
   read: AccountsRead;
   busy: boolean;
+  /** The card's lock (the user, 2026-12-30): its change controls show only while editing. */
+  edit?: CardEdit;
   /** The add / edit form when one is open, drawn above the list. */
   form?: ReactNode;
   onAdd: () => void;
@@ -392,6 +396,7 @@ export function AccountsCard({
 }) {
   const [query, setQuery] = useState("");
   const { permissions: may } = read;
+  const on = edit?.editing ?? false;
   // live on Xero: added, changed and deleted in Xero only (the user, 2026-11-23); never merged (2026-11-24)
   const here = !read.xero_live;
   const side = xeroSide(read);
@@ -416,8 +421,9 @@ export function AccountsCard({
       title="Chart of accounts"
       lead="The accounts your reports and payment requests post to."
       readOnly={!may.add && !may.edit && !may.delete}
+      edit={edit}
       action={
-        may.add && here && !form ? (
+        on && may.add && here && !form ? (
           <AddButton label="Add an account" busy={busy} onClick={onAdd} />
         ) : null
       }
@@ -451,20 +457,25 @@ export function AccountsCard({
                     note={
                       a.gone_from_xero ? (
                         <span className="text-[12.5px] text-set-danger-line">
-                          {GONE_FROM_XERO}{" "}
-                          <a
-                            href={mapHref(a)}
-                            className="font-semibold underline underline-offset-2"
-                            aria-label={`Map ${a.name} to a Xero account`}
-                          >
-                            Map it
-                          </a>
+                          {GONE_FROM_XERO}
+                          {on ? (
+                            <>
+                              {" "}
+                              <a
+                                href={mapHref(a)}
+                                className="font-semibold underline underline-offset-2"
+                                aria-label={`Map ${a.name} to a Xero account`}
+                              >
+                                Map it
+                              </a>
+                            </>
+                          ) : null}
                         </span>
                       ) : undefined
                     }
                     // linked to Xero: changed in Xero only (the user, 2026-11-19)
-                    canEdit={may.edit && mayChange(a)}
-                    canDelete={may.delete && mayChange(a)}
+                    canEdit={on && may.edit && mayChange(a)}
+                    canDelete={on && may.delete && mayChange(a)}
                     busy={busy}
                     onEdit={() => onEdit(a)}
                     onDelete={() => onDelete(a)}
@@ -481,8 +492,9 @@ export function AccountsCard({
         title={accountTitle}
         canRestore={(a) => may.add && mayChange(a)}
         busy={busy}
-        onRestore={onRestore}
+        onRestore={on ? onRestore : undefined}
       />
+      {edit && on && !form ? <DoneButton onDone={edit.stop} disabled={busy} /> : null}
     </SettingsCard>
   );
 }
@@ -891,9 +903,12 @@ export function ContactsCard({
   onRestore,
   onMergeChange,
   onMerge,
+  edit,
 }: {
   read: ContactsRead;
   busy: boolean;
+  /** The card's lock (the user, 2026-12-30): its change controls show only while editing. */
+  edit?: CardEdit;
   /** The add / rename form when one is open, drawn above the list. */
   form?: ReactNode;
   /** Merge mode: the rows are tick boxes and the panel picks the one kept (null: the list as usual). */
@@ -911,6 +926,7 @@ export function ContactsCard({
   const [query, setQuery] = useState("");
   const keepId = useId();
   const { permissions: may } = read;
+  const on = edit?.editing ?? false;
   const q = query.trim().toLowerCase();
   const shown = read.contacts.filter((c) => !q || c.name.toLowerCase().includes(q));
   const mergeable = read.contacts.filter((c) => c.own);
@@ -936,8 +952,9 @@ export function ContactsCard({
       title="Contacts"
       lead="The people and businesses on your expenses and payment requests. A contact you add here goes to Xero too when Xero is connected."
       readOnly={!may.add && !may.edit && !may.delete}
+      edit={edit}
       action={
-        merge || form ? null : (
+        !on || merge || form ? null : (
           <div className="flex w-full flex-wrap gap-3 sm:w-auto">
             {may.delete && mergeable.length >= 2 ? (
               <button
@@ -1006,9 +1023,9 @@ export function ContactsCard({
                 title={c.name}
                 badges={null}
                 // linked to Xero: renamed in Xero only (the user, 2026-11-19); never deleted (2026-12-02)
-                canEdit={may.edit && mayEditContact(c)}
+                canEdit={on && may.edit && mayEditContact(c)}
                 canDelete={false}
-                canArchive={may.delete && mayArchiveContact(c)}
+                canArchive={on && may.delete && mayArchiveContact(c)}
                 busy={busy}
                 onEdit={() => onEdit(c)}
                 onDelete={() => undefined}
@@ -1092,7 +1109,7 @@ export function ContactsCard({
           title={(c) => c.name}
           canRestore={(c) => may.add && mayArchiveContact(c) && !c.archived_in_xero}
           busy={busy}
-          onRestore={onRestore}
+          onRestore={on ? onRestore : undefined}
           aside={(c) =>
             c.archived_in_xero ? (
               <span className="flex w-full min-w-0 flex-wrap items-center gap-2">
@@ -1103,6 +1120,7 @@ export function ContactsCard({
           }
         />
       )}
+      {edit && on && !merge && !form ? <DoneButton onDone={edit.stop} disabled={busy} /> : null}
     </SettingsCard>
   );
 }

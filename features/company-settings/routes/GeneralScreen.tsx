@@ -50,8 +50,9 @@ export function GeneralScreen({ company }: { company: { id: string; name: string
             busy={tab.busy === "save"}
             error={tab.saveError}
             onSave={(changes) =>
-              void tab.save(changes).then((saved) => {
+              tab.save(changes).then((saved) => {
                 if (saved) draft.clearDraft();
+                return saved;
               })
             }
           />

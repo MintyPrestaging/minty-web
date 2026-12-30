@@ -27,6 +27,12 @@ const STUB_CREDS = {
 };
 const creds = () => ({ ...(credentials() ?? STUB_CREDS), entityId: ID, entityName: NAME });
 
+/** General's cards open locked until Edit (the user, 2026-12-30). */
+async function editDetails(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Edit Entity name" }).click();
+  await expect(page.getByLabel("Country")).toBeEnabled();
+}
+
 const USERS = {
   company: { id: ID, name: NAME },
   modules: ["PETTY_CASH", "PAYMENT_REQUEST"],
@@ -294,6 +300,7 @@ test.describe("company settings", () => {
     const asked = await stubFlask(page);
     await handoff(page, creds(), `${BASE}/general`);
 
+    await editDetails(page);
     await expect(page.getByText("No changes to save yet")).toBeVisible();
     await page.getByLabel("Country").selectOption("SG");
     await page.getByRole("button", { name: "Save changes" }).click();
@@ -313,6 +320,7 @@ test.describe("company settings", () => {
       await page.setViewportSize({ width, height: 900 });
       const asked = await stubFlask(page);
       await handoff(page, creds(), `${BASE}/general`);
+      await editDetails(page);
       await page.getByLabel("Country").selectOption("SG");
       await page.waitForTimeout(2500);
 
@@ -372,6 +380,7 @@ test.describe("company settings", () => {
     await expect(page.getByLabel("Country")).toBeVisible();
 
     // changed: the tab asks, and Go Back keeps both the page and what was typed
+    await editDetails(page);
     await page.getByLabel("Country").selectOption("SG");
     await pills.getByRole("link", { name: "Users" }).click();
     await expect(dialog).toBeVisible();
@@ -402,6 +411,7 @@ test.describe("company settings", () => {
     await handoff(page, creds(), `${BASE}/general`);
     const dialog = page.getByRole("dialog");
 
+    await editDetails(page);
     await page.getByLabel("Country").selectOption("SG");
     // Back is history.go, not an address - the click rule is what holds it
     await page.getByRole("link", { name: /Back/ }).first().click();
@@ -496,6 +506,7 @@ test.describe("company settings", () => {
 
       // The leave dialog at this width too: at 360 it crosses ConfirmDialog's stacked branch,
       // where the two answers sit one above the other.
+      await editDetails(page);
       await page.getByLabel("Country").selectOption("SG");
       await (await settingsNav(page)).getByRole("link", { name: "Users" }).click();
       const dialog = page.getByRole("dialog", { name: /Leave/ });

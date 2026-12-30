@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 
 import { fingerprint } from "@minty/shared/drafts";
 import { DraftRestore } from "@minty/shared/ui";
@@ -9,6 +17,7 @@ import { XeroNotConnected } from "@/components/ui/XeroNotConnected";
 import { RequiredMark } from "@/components/ui/RequiredMark";
 import { Tick } from "@/components/ui/Tick";
 import { SETTINGS_OUTLINE, SETTINGS_PRIMARY } from "@/components/ui/settingsButtons";
+import { CancelButton, useCardEdit } from "@/components/ui/settingsEdit";
 import { SETTINGS_FIELD_ERROR, SETTINGS_LABEL } from "@/components/ui/settingsFields";
 import type { ApiRequest } from "@/lib/apiClient";
 
@@ -154,6 +163,42 @@ function useDirtyReport(dirty: boolean, onDirty: ((dirty: boolean) => void) | un
   useEffect(() => () => onDirty?.(false), [onDirty]);
 }
 
+const MAPPING_TITLE = "Account mapping";
+const CODES_TITLE = "Petty Cash Account Code";
+
+const hasMapping = (load: XeroLoad) => load.kind === "ready" && !!load.read.mapping;
+const hasCodes = (load: XeroLoad) =>
+  load.kind === "ready" &&
+  !!load.read.account_codes &&
+  (load.read.live || load.read.minty || load.read.account_codes.length > 0);
+
+/**
+ * A Xero card's lock (the user, 2026-12-30): its form's unsaved changes kept here as well as told to
+ * the page, and Cancel remounting the form (`cancelKey`) from what the API holds, the card locked.
+ */
+function useFormLock(
+  id: string,
+  title: string,
+  canEdit: boolean,
+  onDirty: ((dirty: boolean) => void) | undefined,
+) {
+  const [dirty, setDirty] = useState(false);
+  const [cancelKey, setCancelKey] = useState(0);
+  const reportDirty = useCallback(
+    (on: boolean) => {
+      setDirty(on);
+      onDirty?.(on);
+    },
+    [onDirty],
+  );
+  const edit = useCardEdit(id, { title, dirty, canEdit });
+  const cancel = () => {
+    setCancelKey((k) => k + 1);
+    edit?.stop();
+  };
+  return { edit, editing: !!edit?.editing, cancelKey, reportDirty, cancel };
+}
+
 export function XeroMappingCard({
   load,
   busy,
@@ -181,13 +226,15 @@ export function XeroMappingCard({
 }) {
   const editable = load.kind === "ready" && load.read.permissions.edit_mapping;
   const minty = load.kind === "ready" && !!load.read.minty;
+  const lock = useFormLock("pc-mapping", MAPPING_TITLE, editable && hasMapping(load), onDirty);
   return (
     <PettyCashCard
       // one title: the card is no longer Xero's alone (owner, 2026-11-12)
-      title="Account mapping"
+      title={MAPPING_TITLE}
       lead="The accounts and contacts Petty Cash uses."
       readOnly={load.kind === "ready" && !editable}
       testId="xero-mapping"
+      edit={lock.edit}
     >
       {load.kind !== "ready" ? (
         <NotReady load={load} onRetry={onRetry} />
@@ -196,15 +243,20 @@ export function XeroMappingCard({
       ) : (
         // a new read (a save) starts the form again from what the API holds
         <MappingForm
-          key={`${resetKey}:${JSON.stringify(load.read.mapping)}`}
+          key={`${resetKey}:${lock.cancelKey}:${JSON.stringify(load.read.mapping)}`}
           fields={load.read.mapping}
           minty={minty}
           offline={!load.read.live}
           editable={editable}
+          live={editable && lock.editing}
           busy={busy}
           call={call}
-          onSaved={onSaved}
-          onDirty={onDirty}
+          onSaved={(answer) => {
+            lock.edit?.stop();
+            onSaved(answer);
+          }}
+          onDirty={lock.reportDirty}
+          onCancel={lock.cancel}
           drafts={drafts}
         />
       )}
@@ -224,10 +276,12 @@ function MappingForm({
   minty = false,
   offline = false,
   editable,
+  live,
   busy,
   call,
   onSaved,
   onDirty,
+  onCancel,
   drafts,
 }: {
   fields: MappingField[];
@@ -235,11 +289,16 @@ function MappingForm({
   minty?: boolean;
   /** A Xero company without a live connection: its lines don't say "from Xero" either. */
   offline?: boolean;
+  /** May change the mapping (its draft is kept and put back whether or not the card is open). */
   editable: boolean;
+  /** May change it AND the card is being edited (Edit pressed): the controls are live. */
+  live: boolean;
   busy: boolean;
   call: Call;
   onSaved: (answer: MappingAnswer) => void;
   onDirty?: (dirty: boolean) => void;
+  /** Cancel pressed (its draft already cleared): the card puts the saved choices back and locks. */
+  onCancel: () => void;
   drafts?: CardDrafts;
 }) {
   const ids = useId();
@@ -349,12 +408,12 @@ function MappingForm({
       const { matches, offerNew } = contactOptions(field, query, current);
       const out: ComboRow[] = [];
       // the note from the moment the list opens (owner, 2026-11-12; onboarding's MintySelect says the same)
-      if (editable && !query.trim()) out.push({ key: "hint", label: CONTACT_HINT, info: true });
+      if (live && !query.trim()) out.push({ key: "hint", label: CONTACT_HINT, info: true });
       out.push(
         ...matches.map((o) => ({ key: o.id, label: o.name, selected: o.id === picked[field.key] })),
       );
       if (!matches.length) out.push({ key: "none", label: "No contact found", info: true });
-      if (offerNew !== null && editable) {
+      if (offerNew !== null && live) {
         out.push({
           key: ADD,
           label: offerNew ? `+ Add '${offerNew}' as a new contact` : "+ Add as a new contact",
@@ -433,7 +492,7 @@ function MappingForm({
   }
 
   async function save() {
-    if (!editable || busy) return;
+    if (!live || busy) return;
     const now = mappingProblems(fields, picked, true);
     const wrong = fields.map((f) => f.key).filter((k) => now[k]);
     if (wrong.length) {
@@ -612,7 +671,7 @@ function MappingForm({
                     id={id}
                     value={texts[key]}
                     placeholder={placeholder}
-                    disabled={!editable}
+                    disabled={!live}
                     required={!field.optional}
                     rotateChevron
                     invalid={Boolean(problem) || marked.has(key)}
@@ -662,11 +721,18 @@ function MappingForm({
         ),
       )}
 
-      {editable ? (
+      {live ? (
         <div className="flex flex-wrap items-center gap-3 border-t border-set-line pt-4">
           <button type="submit" disabled={!changed || busy} className={SETTINGS_PRIMARY}>
             Save Changes
           </button>
+          <CancelButton
+            disabled={busy}
+            onCancel={() => {
+              draft.clear();
+              onCancel();
+            }}
+          />
         </div>
       ) : null}
     </form>
@@ -700,12 +766,14 @@ export function AccountCodesCard({
   drafts?: CardDrafts;
 }) {
   const editable = load.kind === "ready" && load.read.permissions.edit_account_codes;
+  const lock = useFormLock("pc-codes", CODES_TITLE, editable && hasCodes(load), onDirty);
   return (
     <PettyCashCard
-      title="Petty Cash Account Code"
+      title={CODES_TITLE}
       lead="Only the ticked account codes appear when you add an expense in Petty Cash."
       readOnly={load.kind === "ready" && !editable}
       testId="account-codes"
+      edit={lock.edit}
     >
       {load.kind !== "ready" ? (
         <NotReady load={load} onRetry={onRetry} />
@@ -716,13 +784,18 @@ export function AccountCodesCard({
         <XeroNotConnected href={connectHref} />
       ) : (
         <CodesForm
-          key={`${resetKey}:${JSON.stringify(load.read.account_codes)}`}
+          key={`${resetKey}:${lock.cancelKey}:${JSON.stringify(load.read.account_codes)}`}
           codes={load.read.account_codes}
           editable={editable}
+          live={editable && lock.editing}
           busy={busy}
           call={call}
-          onSaved={onSaved}
-          onDirty={onDirty}
+          onSaved={(answer) => {
+            lock.edit?.stop();
+            onSaved(answer);
+          }}
+          onDirty={lock.reportDirty}
+          onCancel={lock.cancel}
           drafts={drafts}
         />
       )}
@@ -733,18 +806,25 @@ export function AccountCodesCard({
 function CodesForm({
   codes,
   editable,
+  live,
   busy,
   call,
   onSaved,
   onDirty,
+  onCancel,
   drafts,
 }: {
   codes: AccountCode[];
+  /** May change the ticks (the draft is kept and put back whether or not the card is open). */
   editable: boolean;
+  /** May change them AND the card is being edited: the ticks are live. */
+  live: boolean;
   busy: boolean;
   call: Call;
   onSaved: (answer: CodesAnswer) => void;
   onDirty?: (dirty: boolean) => void;
+  /** Cancel pressed (its draft already cleared): the saved ticks back, the card locked. */
+  onCancel: () => void;
   drafts?: CardDrafts;
 }) {
   const searchId = useId();
@@ -755,7 +835,7 @@ function CodesForm({
   );
   const rows = shownCodes(codes, query);
   const all = selectAllState(rows, ticked);
-  const problem = editable ? codesProblem(codes, ticked) : null;
+  const problem = live ? codesProblem(codes, ticked) : null;
   const changed = codesChanged(codes, ticked);
   const hasCodes = shownCodes(codes, "").length > 0;
   useDirtyReport(editable && changed, onDirty);
@@ -798,7 +878,7 @@ function CodesForm({
   }
 
   async function save() {
-    if (!editable || busy || problem || !changed) return;
+    if (!live || busy || problem || !changed) return;
     const answer = await call<CodesAnswer>("/settings/xero/account-codes", {
       method: "PUT",
       json: codesBody(ticked),
@@ -861,7 +941,7 @@ function CodesForm({
             className="m-0 max-h-[min(24rem,50vh)] list-none overflow-y-auto overscroll-contain rounded-[12px] border border-set-line p-0 [scrollbar-gutter:stable] [scrollbar-width:thin]"
           >
             <li
-              className={`sticky top-0 z-10 border-b border-set-line ${editable ? "bg-surface-card" : "bg-set-pill"}`}
+              className={`sticky top-0 z-10 border-b border-set-line ${live ? "bg-surface-card" : "bg-set-pill"}`}
             >
               <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-3.5 py-3">
                 <span className="min-w-0 flex-1 text-right text-sm font-medium text-set-ink-2">
@@ -870,7 +950,7 @@ function CodesForm({
                 <Tick
                   checked={all === "all"}
                   indeterminate={all === "some"}
-                  disabled={!editable || rows.length === 0}
+                  disabled={!live || rows.length === 0}
                   label="Select all visible account codes"
                   onChange={(on) =>
                     set(
@@ -893,7 +973,7 @@ function CodesForm({
                   </span>
                   <Tick
                     checked={ticked.has(row.code)}
-                    disabled={!editable}
+                    disabled={!live}
                     onChange={(on) => set([row.code], on)}
                   />
                 </label>
@@ -906,7 +986,7 @@ function CodesForm({
         </>
       )}
 
-      {editable ? (
+      {live ? (
         <div className="flex flex-wrap items-center gap-3 border-t border-set-line pt-4">
           <button
             type="submit"
@@ -916,6 +996,13 @@ function CodesForm({
           >
             Save Changes
           </button>
+          <CancelButton
+            disabled={busy}
+            onCancel={() => {
+              draft.clear();
+              onCancel();
+            }}
+          />
           {problem ? (
             <p id={hintId} role="status" className="text-[13px] text-set-danger-ink">
               {problem}

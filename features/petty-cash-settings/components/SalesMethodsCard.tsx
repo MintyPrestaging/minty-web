@@ -3,6 +3,7 @@
 import { type PointerEvent as ReactPointerEvent, useEffect, useId, useRef, useState } from "react";
 
 import { SETTINGS_OUTLINE } from "@/components/ui/settingsButtons";
+import { DoneButton, useCardEdit } from "@/components/ui/settingsEdit";
 import { SETTINGS_FIELD_ERROR } from "@/components/ui/settingsFields";
 
 import {
@@ -67,11 +68,32 @@ export function SalesMethodsCard(props: ListProps) {
   const p = props.permissions;
   const editable =
     p.add_sales_method || p.rename_sales_method || p.remove_sales_method || p.reorder_sales_methods;
+  // locked until Edit (the user, 2026-12-30); each change is the API's at once, so Done leaves
+  const edit = useCardEdit(`pc-methods-${props.type}`, { title: kind.title, canEdit: editable });
+  const on = !!edit?.editing;
   return (
-    <PettyCashCard title={kind.title} lead={kind.sub} readOnly={!editable} testId={props.type}>
-      <SalesMethodsList {...props} />
+    <PettyCashCard
+      title={kind.title}
+      lead={kind.sub}
+      readOnly={!editable}
+      testId={props.type}
+      edit={edit}
+    >
+      <SalesMethodsList {...props} permissions={on ? p : lockedPermissions(p)} />
+      {edit && on ? <DoneButton onDone={edit.stop} disabled={props.busy} /> : null}
     </PettyCashCard>
   );
+}
+
+/** A locked card's methods: shown, with none of the controls that change them. */
+export function lockedPermissions(p: SettingsPermissions): SettingsPermissions {
+  return {
+    ...p,
+    add_sales_method: false,
+    rename_sales_method: false,
+    remove_sales_method: false,
+    reorder_sales_methods: false,
+  };
 }
 
 /**

@@ -26,6 +26,7 @@ import { DatePicker, DraftRestore } from "@minty/shared/ui";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { RequiredMark } from "@/components/ui/RequiredMark";
 import { SETTINGS_PRIMARY } from "@/components/ui/settingsButtons";
+import { CancelButton, useCardEdit } from "@/components/ui/settingsEdit";
 import {
   SETTINGS_FIELD_ERROR,
   SETTINGS_INPUT_BAD,
@@ -111,6 +112,9 @@ export function OpeningCard({
   useEffect(() => onDirty(changes > 0), [changes, onDirty]);
   // gone from the page (left, or remounted): nothing of it holds the page any more
   useEffect(() => () => onDirty(false), [onDirty]);
+  // locked until Edit (the user, 2026-12-30)
+  const edit = useCardEdit("pc-opening", { title: OPENING_TITLE, dirty: changes > 0, canEdit });
+  const live = canEdit && !!edit?.editing;
 
   const savedMark = useMemo(() => fingerprint(saved), [saved]);
   const draft = useCardDraft<OpeningDraft>(drafts, {
@@ -163,12 +167,21 @@ export function OpeningCard({
     if (ok) {
       setRefused(false);
       draft.clear();
+      edit?.stop();
     }
+  };
+
+  /** Cancel: the saved values back, the draft gone, the card locked. */
+  const cancel = () => {
+    setHeld(heldFrom(saved, decimals));
+    setRefused(false);
+    draft.clear();
+    edit?.stop();
   };
 
   const code = saved.currency_code ?? "";
   return (
-    <PettyCashCard title={OPENING_TITLE} readOnly={!canEdit} testId="opening">
+    <PettyCashCard title={OPENING_TITLE} readOnly={!canEdit} testId="opening" edit={edit}>
       {draft.offer ? (
         <DraftRestore
           stale={draft.offer.stale}
@@ -192,7 +205,7 @@ export function OpeningCard({
               onChange={(day) => setHeld((h) => ({ ...h, day }))}
               todayTag={false}
               clearable={false}
-              disabled={!canEdit || busy}
+              disabled={!live || busy}
               invalid={Boolean(dayProblem)}
               aria-describedby={
                 ["opening-day-hint", dayProblem ? "opening-day-problem" : ""]
@@ -218,7 +231,7 @@ export function OpeningCard({
                 amountProblem
                   ? SETTINGS_INPUT_BAD
                   : `${SETTINGS_INPUT_OK} focus-within:border-border-focus`
-              } ${canEdit ? "bg-surface-card" : "bg-surface-sunk"}`}
+              } ${live ? "bg-surface-card" : "bg-surface-sunk"}`}
             >
               <span className="flex shrink-0 items-center border-r border-set-line px-3.5 text-[14.5px] font-semibold text-set-mute">
                 {code}
@@ -234,7 +247,7 @@ export function OpeningCard({
                     .filter(Boolean)
                     .join(" ") || undefined
                 }
-                disabled={!canEdit || busy}
+                disabled={!live || busy}
                 className="min-w-0 flex-1 bg-transparent px-3.5 py-3 text-[14.5px] text-set-ink focus:!outline-none disabled:cursor-not-allowed disabled:text-text-disabled"
                 {...amountInput}
               />
@@ -250,7 +263,7 @@ export function OpeningCard({
           {START_DATE_LOCKS}
         </p>
       </div>
-      {canEdit ? (
+      {live ? (
         <div className="flex flex-wrap items-center justify-end gap-3">
           <span className="text-[13px] text-set-mute">
             {changes
@@ -265,6 +278,7 @@ export function OpeningCard({
           >
             Save changes
           </button>
+          <CancelButton onCancel={cancel} disabled={busy} />
         </div>
       ) : null}
       {asking ? (

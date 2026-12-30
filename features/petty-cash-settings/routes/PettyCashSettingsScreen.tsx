@@ -52,6 +52,7 @@ import {
 import {
   SalesMethodsCard,
   SalesMethodsList,
+  lockedPermissions,
   type MethodActions,
 } from "@/features/petty-cash-settings/components/SalesMethodsCard";
 import {
@@ -360,7 +361,7 @@ function SettingsBody({
       groups={read.sales_groups}
       methods={held.methods[type]}
       available={held.available[type]}
-      permissions={perms}
+      permissions={held.locked ? lockedPermissions(perms) : perms}
       busy={busy !== null}
       actions={held.actions}
       required={held.required[type]}

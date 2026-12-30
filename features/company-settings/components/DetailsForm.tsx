@@ -11,7 +11,8 @@
  * (`currency_fixed`, also locked; the owner, 2026-12-09) - a company with none may set it once. Enter
  * saves. "Save changes" waits for a change and says so beside it. An emptied name is never sent:
  * the field says so once Save is tried or the field is left, and the message goes as soon as a name
- * is typed.
+ * is typed. Locked until Edit (the user, 2026-12-30; `components/ui/settingsEdit.tsx`): Save changes
+ * (locks once the save went through) or Cancel (the saved values back).
  */
 
 import { useState, type FormEvent } from "react";
@@ -19,6 +20,7 @@ import { useState, type FormEvent } from "react";
 import { DraftRestore } from "@minty/shared/ui";
 
 import { RequiredMark } from "@/components/ui/RequiredMark";
+import { CancelButton, useCardEdit } from "@/components/ui/settingsEdit";
 
 import type { IntegrationPage } from "@/features/company-settings/api/companySettings";
 import { SETTINGS_PRIMARY } from "@/components/ui/settingsButtons";
@@ -63,9 +65,16 @@ export function DetailsForm({
   draft: DetailsDraft;
   busy: boolean;
   error: string;
-  onSave: (changes: DetailsChanges) => void;
+  /** Resolves true when the save went through: the card locks again. */
+  onSave: (changes: DetailsChanges) => Promise<boolean>;
 }) {
   const { name, country, currency, dirty } = draft;
+  const edit = useCardEdit("details", {
+    title: GENERAL_COPY.title,
+    dirty,
+    canEdit: page.can_edit,
+  });
+  const locked = !edit?.editing;
   // Set when Save is tried or the name field is left, unset by typing: the message shows while the
   // name is blank, and goes the moment the user types.
   const [checkName, setCheckName] = useState(false);
@@ -77,7 +86,17 @@ export function DetailsForm({
       setCheckName(true);
       return;
     }
-    if (dirty && !busy && page.can_edit) onSave(draft.changes);
+    if (dirty && !busy && page.can_edit && !locked) {
+      void onSave(draft.changes).then((saved) => {
+        if (saved) edit?.stop();
+      });
+    }
+  };
+
+  const cancel = () => {
+    setCheckName(false);
+    draft.reset();
+    edit?.stop();
   };
 
   const described = [
@@ -110,6 +129,7 @@ export function DetailsForm({
         railTitle={GENERAL_COPY.title}
         titleId="company-name-title"
         readOnly={!page.can_edit}
+        edit={edit}
       >
         <p id="company-name-lead" className="text-[13px] text-set-ink-2">
           {GENERAL_COPY.lead}
@@ -121,7 +141,7 @@ export function DetailsForm({
             maxLength={100}
             className={`${SETTINGS_INPUT} ${nameError ? SETTINGS_INPUT_BAD : SETTINGS_INPUT_OK}`}
             value={name}
-            disabled={!page.can_rename || busy}
+            disabled={!page.can_rename || busy || locked}
             aria-labelledby="company-name-title"
             aria-describedby={described}
             aria-required
@@ -153,7 +173,7 @@ export function DetailsForm({
               id="company-country"
               className={`${SETTINGS_INPUT} ${SETTINGS_INPUT_OK}`}
               value={country}
-              disabled={!page.can_edit || busy}
+              disabled={!page.can_edit || busy || locked}
               aria-required
               onChange={(e) => draft.setCountry(e.target.value)}
             >
@@ -174,7 +194,7 @@ export function DetailsForm({
               id="company-currency"
               className={`${SETTINGS_INPUT} ${SETTINGS_INPUT_OK}`}
               value={currency}
-              disabled={!page.can_edit || busy || page.currency_locked}
+              disabled={!page.can_edit || busy || locked || page.currency_locked}
               aria-required
               aria-describedby={page.currency_locked ? "company-currency-locked" : undefined}
               onChange={(e) => draft.setCurrency(e.target.value)}
@@ -198,11 +218,12 @@ export function DetailsForm({
             {error}
           </p>
         ) : null}
-        {page.can_edit ? (
+        {page.can_edit && !locked ? (
           <div className="flex flex-wrap items-center gap-3">
             <button type="submit" className={SETTINGS_PRIMARY} disabled={!dirty || busy}>
               {busy ? GENERAL_COPY.saving : GENERAL_COPY.save}
             </button>
+            <CancelButton onCancel={cancel} disabled={busy} />
             {dirty ? null : (
               <span className="text-[13px] text-set-mute">{GENERAL_COPY.unchanged}</span>
             )}

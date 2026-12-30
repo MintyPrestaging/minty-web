@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { draftKey, writeDraft } from "@minty/shared/drafts";
 
+import { SettingsEditProvider } from "@/components/ui/settingsEdit";
 import { ToastProvider } from "@/components/ui/Toast";
 import { setAuth } from "@/lib/auth";
 import { env } from "@/lib/env";
@@ -121,12 +122,21 @@ function api(routes: Record<string, Handler>) {
 function show() {
   render(
     <ToastProvider>
-      <ChartSection entityId={COMPANY.id} entityName={COMPANY.name} />
+      <SettingsEditProvider>
+        <ChartSection entityId={COMPANY.id} entityName={COMPANY.name} />
+      </SettingsEditProvider>
     </ToastProvider>,
   );
 }
 
 const card = (title: string) => within(screen.getByRole("region", { name: title }));
+/** A card's Edit (the user, 2026-12-30: each card is locked until Edit; one open at a time). */
+async function editCard(
+  title: "Chart of accounts" | "Contacts",
+  user: { click: (el: Element) => Promise<void> } = userEvent,
+) {
+  await user.click(await screen.findByRole("button", { name: `Edit ${title}` }));
+}
 /** The first read drawn: the cards are on the page. */
 const loaded = () => screen.findByRole("region", { name: "Chart of accounts" });
 
@@ -146,6 +156,7 @@ describe("the two lists", () => {
     show();
     await loaded();
 
+    await editCard("Chart of accounts");
     const chart = card("Chart of accounts");
     expect(await chart.findByText("477 - Wages")).toBeInTheDocument();
     // a copy of Minty's is the company's own too (owner, 2026-11-12), with no "Comes with Minty" tag (the user, 2026-12-11)
@@ -157,6 +168,7 @@ describe("the two lists", () => {
     expect(chart.queryByText("Comes with Minty")).toBeNull();
 
     // a contact is archived, never deleted (owner, 2026-12-02)
+    await editCard("Contacts");
     const people = card("Contacts");
     expect(people.getByRole("button", { name: "Edit Kee Wah" })).toBeInTheDocument();
     expect(people.getByRole("button", { name: "Archive Walk-in Customer" })).toBeInTheDocument();
@@ -177,6 +189,8 @@ describe("the two lists", () => {
     show();
     await loaded();
 
+    // nothing to change on the accounts while live: no Edit on that card (the user, 2026-12-30)
+    expect(screen.queryByRole("button", { name: "Edit Chart of accounts" })).toBeNull();
     const chart = card("Chart of accounts");
     expect(await chart.findByText("469 - Rent")).toBeInTheDocument();
     // no "In Xero" tag on a row while connected (the user, 2026-12-11)
@@ -195,6 +209,7 @@ describe("the two lists", () => {
     expect(chart.queryByText(/linked to Xero are changed/)).toBeNull();
 
     // contacts are still added here (in Xero too, C5): Minty's own keep Edit and Archive
+    await editCard("Contacts");
     const people = card("Contacts");
     for (const row of ["Kee Wah", "Walk-in Customer"]) {
       expect(people.getByRole("button", { name: `Edit ${row}` })).toBeInTheDocument();
@@ -228,6 +243,7 @@ describe("the two lists", () => {
     show();
     await loaded();
 
+    await editCard("Chart of accounts");
     const chart = card("Chart of accounts");
     expect(await chart.findByText("469 - Rent")).toBeInTheDocument();
     // no Xero tag on a linked row while Xero is off either (the user, 2026-12-11)
@@ -242,6 +258,7 @@ describe("the two lists", () => {
     ).toBeInTheDocument();
     expect(chart.getByRole("button", { name: "Edit 477 - Wages" })).toBeInTheDocument();
 
+    await editCard("Contacts");
     const people = card("Contacts");
     expect(people.queryByText("Linked to Xero")).toBeNull();
     expect(people.getByRole("button", { name: "Edit ABC Supplies" })).toBeInTheDocument();
@@ -271,6 +288,7 @@ describe("the two lists", () => {
     show();
     await loaded();
 
+    await editCard("Chart of accounts");
     const chart = card("Chart of accounts");
     expect(await chart.findByText("469 - Rent")).toBeInTheDocument();
     expect(chart.queryByRole("button", { name: "Edit 469 - Rent" })).toBeNull();
@@ -282,6 +300,7 @@ describe("the two lists", () => {
     ).toBeInTheDocument();
     expect(chart.getByRole("button", { name: "Edit 477 - Wages" })).toBeInTheDocument();
 
+    await editCard("Contacts");
     const people = card("Contacts");
     expect(people.queryByRole("button", { name: "Edit ABC Supplies" })).toBeNull();
     expect(people.queryByRole("button", { name: "Archive ABC Supplies" })).toBeNull();
@@ -330,6 +349,78 @@ describe("the two lists", () => {
   });
 });
 
+describe("locked until Edit (the user, 2026-12-30)", () => {
+  const reads = () =>
+    api({
+      "GET /api/me/company/accounts": () => json(accounts()),
+      "GET /api/me/company/contacts": () => json(contacts()),
+    });
+
+  it("both cards open locked: the lists and the search, no Add, row buttons, Merge or Restore", async () => {
+    reads();
+    show();
+    await loaded();
+
+    const chart = card("Chart of accounts");
+    expect(await chart.findByText("477 - Wages")).toBeInTheDocument();
+    expect(chart.getByRole("searchbox")).toBeEnabled();
+    expect(chart.getByRole("button", { name: "Edit Chart of accounts" })).toBeInTheDocument();
+    expect(chart.queryByRole("button", { name: /Add an account/ })).toBeNull();
+    expect(chart.queryByRole("button", { name: "Edit 477 - Wages" })).toBeNull();
+    expect(chart.queryByRole("button", { name: "Delete 477 - Wages" })).toBeNull();
+    const people = card("Contacts");
+    expect(people.getByRole("button", { name: "Edit Contacts" })).toBeInTheDocument();
+    expect(people.queryByRole("button", { name: /Add a contact/ })).toBeNull();
+    expect(people.queryByRole("button", { name: /Merge contacts/ })).toBeNull();
+    expect(people.queryByRole("button", { name: "Archive Kee Wah" })).toBeNull();
+    expect(document.querySelector("[data-editing]")).toBeNull();
+  });
+
+  it("Edit: a teal edge and the card's controls; Done locks it and gives focus back to Edit", async () => {
+    reads();
+    show();
+    await loaded();
+    const user = userEvent.setup();
+
+    await editCard("Chart of accounts", user);
+    const region = screen.getByRole("region", { name: "Chart of accounts" });
+    expect(region).toHaveAttribute("data-editing");
+    expect(region.className).toContain("border-set-tab");
+    const chart = card("Chart of accounts");
+    expect(chart.getByRole("button", { name: /Add an account/ })).toBeInTheDocument();
+    expect(chart.getByRole("button", { name: "Edit 477 - Wages" })).toBeInTheDocument();
+    expect(chart.queryByRole("button", { name: "Edit Chart of accounts" })).toBeNull();
+
+    await user.click(chart.getByRole("button", { name: "Done" }));
+    expect(region).not.toHaveAttribute("data-editing");
+    expect(chart.queryByRole("button", { name: /Add an account/ })).toBeNull();
+    expect(chart.getByRole("button", { name: "Edit Chart of accounts" })).toHaveFocus();
+  });
+
+  it("one card at a time: Edit on the other locks the first; with a form open it is refused", async () => {
+    reads();
+    show();
+    await loaded();
+    const user = userEvent.setup();
+
+    await editCard("Chart of accounts", user);
+    await editCard("Contacts", user);
+    expect(screen.getByRole("region", { name: "Contacts" })).toHaveAttribute("data-editing");
+    expect(screen.getByRole("region", { name: "Chart of accounts" })).not.toHaveAttribute(
+      "data-editing",
+    );
+
+    // an open add form is unsaved: the other card's Edit is refused and says why
+    await user.click(card("Contacts").getByRole("button", { name: /Add a contact/ }));
+    await editCard("Chart of accounts", user);
+    expect(await screen.findByText("Save or cancel Contacts first.")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Contacts" })).toHaveAttribute("data-editing");
+    expect(card("Chart of accounts").queryByRole("button", { name: /Add an account/ })).toBeNull();
+    // and Done waits while the form is open: the form's own Cancel closes it
+    expect(card("Contacts").queryByRole("button", { name: "Done" })).toBeNull();
+  });
+});
+
 describe("an account", () => {
   it("one of Minty's accounts is picked from the dropdown and added as it is", async () => {
     api({
@@ -340,6 +431,7 @@ describe("an account", () => {
     show();
     await loaded();
     const user = userEvent.setup();
+    await editCard("Chart of accounts", user);
     await user.click(
       await card("Chart of accounts").findByRole("button", { name: /Add an account/ }),
     );
@@ -368,6 +460,7 @@ describe("an account", () => {
     show();
     await loaded();
     const user = userEvent.setup();
+    await editCard("Chart of accounts", user);
     await user.click(
       await card("Chart of accounts").findByRole("button", { name: /Add an account/ }),
     );
@@ -422,6 +515,7 @@ describe("an account", () => {
     show();
     await loaded();
     const user = userEvent.setup();
+    await editCard("Chart of accounts", user);
     const chart = card("Chart of accounts");
     const typeNames = (form: ReturnType<typeof within>) =>
       within(form.getByLabelText(/Type/))
@@ -462,6 +556,7 @@ describe("an account", () => {
     show();
     await loaded();
     const user = userEvent.setup();
+    await editCard("Chart of accounts", user);
     await user.click(
       await card("Chart of accounts").findByRole("button", { name: "Edit 477 - Wages" }),
     );
@@ -485,6 +580,7 @@ describe("an account", () => {
     show();
     await loaded();
     const user = userEvent.setup();
+    await editCard("Chart of accounts", user);
     await user.click(
       await card("Chart of accounts").findByRole("button", { name: "Delete 469 - Rent" }),
     );
@@ -512,6 +608,7 @@ describe("an account", () => {
     show();
     await loaded();
     const user = userEvent.setup();
+    await editCard("Chart of accounts", user);
     await user.click(
       await card("Chart of accounts").findByRole("button", { name: "Delete 469 - Rent" }),
     );
@@ -539,6 +636,7 @@ describe("an account", () => {
     show();
     await loaded();
     const user = userEvent.setup();
+    await editCard("Chart of accounts", user);
     await user.click(
       await card("Chart of accounts").findByRole("button", { name: "Delete 477 - Wages" }),
     );
@@ -563,12 +661,14 @@ describe("an account", () => {
     show();
     await loaded();
     const user = userEvent.setup();
+    await editCard("Chart of accounts", user);
     const chart = card("Chart of accounts");
     expect(chart.queryByText("470 - Fuel")).toBeNull();
     await user.click(chart.getByRole("button", { name: "Archived accounts (1)" }));
     await user.click(chart.getByRole("button", { name: "Restore 470 - Fuel" }));
     expect(await screen.findByText("Fuel is back.")).toBeInTheDocument();
 
+    await editCard("Contacts", user);
     const people = card("Contacts");
     await user.click(people.getByRole("button", { name: "Archived contacts (1)" }));
     await user.click(people.getByRole("button", { name: "Restore Sam's Fish" }));
@@ -614,6 +714,7 @@ describe("an account", () => {
     show();
     await loaded();
     const user = userEvent.setup();
+    await editCard("Chart of accounts", user);
     await user.click(
       await card("Chart of accounts").findByRole("button", { name: "Delete 477 - Wages" }),
     );
@@ -661,6 +762,7 @@ describe("merging contacts and Xero (owner's decisions doc M1-M4, A3, 2026-11-19
     });
     show();
     await loaded();
+    await editCard("Chart of accounts");
     const chart = card("Chart of accounts");
     expect(await chart.findByText("400100 - Salary")).toBeInTheDocument();
     expect(chart.queryByRole("button", { name: "Edit 400100 - Salary" })).toBeNull();
@@ -678,6 +780,7 @@ describe("merging contacts and Xero (owner's decisions doc M1-M4, A3, 2026-11-19
     });
     show();
     await loaded();
+    await editCard("Chart of accounts");
     const chart = card("Chart of accounts");
     expect(await chart.findByText("Archived in Xero")).toBeInTheDocument();
     expect(
@@ -706,6 +809,7 @@ describe("merging contacts and Xero (owner's decisions doc M1-M4, A3, 2026-11-19
     });
     show();
     await loaded();
+    await editCard("Contacts");
     const people = card("Contacts");
     expect(await people.findByText("ABC Supplies")).toBeInTheDocument();
     expect(people.queryByRole("button", { name: "Edit ABC Supplies" })).toBeNull();
@@ -750,6 +854,7 @@ describe("merging contacts and Xero (owner's decisions doc M1-M4, A3, 2026-11-19
     show();
     await loaded();
     const user = userEvent.setup();
+    await editCard("Contacts", user);
     const people = card("Contacts");
     await user.click(await people.findByRole("button", { name: /Merge contacts/ }));
 
@@ -822,6 +927,7 @@ describe("merging contacts and Xero (owner's decisions doc M1-M4, A3, 2026-11-19
     show();
     await loaded();
     const user = userEvent.setup();
+    await editCard("Contacts", user);
     const people = card("Contacts");
     await user.click(await people.findByRole("button", { name: /Merge contacts/ }));
     await user.click(people.getByRole("checkbox", { name: /^Kee Wah/ }));
@@ -877,6 +983,7 @@ describe("merging contacts and Xero (owner's decisions doc M1-M4, A3, 2026-11-19
     show();
     await loaded();
     const user = userEvent.setup();
+    await editCard("Contacts", user);
     await user.click(
       await card("Contacts").findByRole("button", { name: "Archive Kee Wah Bakery" }),
     );
@@ -912,6 +1019,7 @@ describe("archiving a contact (owner, 2026-12-02: contacts are archived, never d
     show();
     await loaded();
     const user = userEvent.setup();
+    await editCard("Contacts", user);
     await user.click(await card("Contacts").findByRole("button", { name: "Archive Kee Wah" }));
     const dialog = screen.getByRole("dialog", { name: /Archive Kee Wah\?/ });
     expect(dialog).toHaveTextContent(
@@ -939,6 +1047,7 @@ describe("archiving a contact (owner, 2026-12-02: contacts are archived, never d
     show();
     await loaded();
     const user = userEvent.setup();
+    await editCard("Contacts", user);
     await user.click(await card("Contacts").findByRole("button", { name: "Archive ABC Supplies" }));
     const dialog = screen.getByRole("dialog", { name: /Archive ABC Supplies\?/ });
     expect(dialog).toHaveTextContent("It's archived in Xero too.");
@@ -967,6 +1076,7 @@ describe("archiving a contact (owner, 2026-12-02: contacts are archived, never d
       );
       await loaded();
       const user = userEvent.setup();
+      await editCard("Contacts", user);
       const people = card("Contacts");
       await user.click(people.getByRole("button", { name: "Archived contacts (2)" }));
       expect(people.getByRole("button", { name: "Restore Old Supplier" })).toBeInTheDocument();
@@ -988,6 +1098,7 @@ describe("a contact", () => {
     show();
     await loaded();
     const user = userEvent.setup();
+    await editCard("Contacts", user);
     await user.click(await card("Contacts").findByRole("button", { name: /Add a contact/ }));
     const dialog = within(screen.getByRole("group", { name: "Add a contact" }));
     await user.type(dialog.getByLabelText(/Name/), "kee wah");
@@ -1014,6 +1125,7 @@ describe("the add form opens inline (owner, 2026-11-12: no dialog)", () => {
     show();
     await loaded();
     const user = userEvent.setup();
+    await editCard("Chart of accounts", user);
     const chart = card("Chart of accounts");
 
     await user.click(chart.getByRole("button", { name: /Add an account/ }));
@@ -1048,7 +1160,9 @@ describe("the account form's auto-saved draft", () => {
   const mount = () =>
     render(
       <ToastProvider>
-        <ChartSection entityId={COMPANY.id} entityName={COMPANY.name} />
+        <SettingsEditProvider>
+          <ChartSection entityId={COMPANY.id} entityName={COMPANY.name} />
+        </SettingsEditProvider>
       </ToastProvider>,
     );
   const reads = {
@@ -1059,6 +1173,7 @@ describe("the account form's auto-saved draft", () => {
   afterEach(() => vi.useRealTimers());
 
   async function typeParking(user: ReturnType<typeof userEvent.setup>) {
+    await editCard("Chart of accounts", user);
     await user.click(
       await card("Chart of accounts").findByRole("button", { name: /Add an account/ }),
     );
@@ -1085,6 +1200,7 @@ describe("the account form's auto-saved draft", () => {
 
     mount();
     await loaded();
+    await editCard("Chart of accounts", user);
     await user.click(
       await card("Chart of accounts").findByRole("button", { name: /Add an account/ }),
     );
@@ -1149,6 +1265,7 @@ describe("the account form's auto-saved draft", () => {
     mount();
     await loaded();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await editCard("Chart of accounts", user);
     await user.click(
       await card("Chart of accounts").findByRole("button", { name: "Edit 477 - Wages" }),
     );

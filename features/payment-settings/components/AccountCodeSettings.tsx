@@ -18,6 +18,9 @@
  *   L1): 2 s after the last tick, put back at once when the page opens again (no notice - the
  *   user, 2026-11-24), stale - dropped silently, never put back - once the saved ticks changed;
  *   removed by a Save that went through and by "Discard changes".
+ * - Locked until Edit (the user, 2026-12-30; `components/ui/settingsEdit.tsx`): the ticks are
+ *   live and Save Changes shows only after Edit; Cancel puts the saved ticks back, and a Save that
+ *   went through locks the card again.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -29,6 +32,7 @@ import { DraftRestore } from "@minty/shared/ui";
 import { XeroNotConnected } from "@/components/ui/XeroNotConnected";
 import { LeaveDialog } from "@/components/ui/LeaveDialog";
 import { SETTINGS_PRIMARY } from "@/components/ui/settingsButtons";
+import { CancelButton, useCardEdit } from "@/components/ui/settingsEdit";
 import { SETTINGS_INPUT, SETTINGS_INPUT_OK } from "@/components/ui/settingsFields";
 import { ReadOnlyNotice, SettingsCard } from "@/components/ui/SettingsShell";
 import { Tick } from "@/components/ui/Tick";
@@ -63,8 +67,6 @@ export const PAYMENT_SETTINGS_COPY = {
   noneTicked: "Pick at least one account code.",
   saved: "Payment settings updated successfully",
   someFailed: "Some of those changes didn't save. Mind trying again?",
-  titleViewOnly: "Hmm, I can't let you in there. You have view-only access.",
-  titleReadOnly: "That task is reserved for our Accountants and Admins.",
 } as const;
 
 /** A whole row is the tap target (at least 44px), not only the box. */
@@ -206,6 +208,7 @@ export function AccountCodeSettings({ company }: { company: { id: string; name: 
       );
       if (failed.length === 0) {
         clearDraft();
+        edit?.stop();
         showToast(PAYMENT_SETTINGS_COPY.saved, "success");
       } else {
         console.error("[payment settings] some account codes did not save", failed);
@@ -253,6 +256,20 @@ export function AccountCodeSettings({ company }: { company: { id: string; name: 
     });
   };
 
+  // without Xero and with no stored code there is nothing to tick: the notice alone
+  const nothingWithoutXero = xeroConnected === false && rows.length === 0;
+  const edit = useCardEdit("payment-codes", {
+    title: PAYMENT_SETTINGS_COPY.title,
+    dirty: hasChanges,
+    canEdit: canEdit && !loading && !loadFailed && rows.length > 0 && !nothingWithoutXero,
+  });
+  // the ticks are live only while the card is being edited
+  const locked = readOnly || !edit?.editing;
+  const cancel = () => {
+    discardTicks();
+    edit?.stop();
+  };
+
   const rowBg = readOnly ? "bg-set-pill" : "bg-surface-card";
   const selectAll = (checked: boolean, disabled: boolean, busy = false) => (
     <label className={`${ROW} ${disabled ? "" : "cursor-pointer"}`}>
@@ -270,16 +287,7 @@ export function AccountCodeSettings({ company }: { company: { id: string; name: 
     </label>
   );
 
-  // without Xero and with no stored code there is nothing to tick: the notice alone
-  const nothingWithoutXero = xeroConnected === false && rows.length === 0;
-  const showSave = expanded && !nothingWithoutXero;
-  const saveTitle = loading
-    ? undefined
-    : isViewOnly
-      ? PAYMENT_SETTINGS_COPY.titleViewOnly
-      : readOnly
-        ? PAYMENT_SETTINGS_COPY.titleReadOnly
-        : undefined;
+  const showSave = expanded && !nothingWithoutXero && !locked;
 
   return (
     <>
@@ -295,6 +303,7 @@ export function AccountCodeSettings({ company }: { company: { id: string; name: 
         title={PAYMENT_SETTINGS_COPY.title}
         lead={PAYMENT_SETTINGS_COPY.lead}
         readOnly={readOnly}
+        edit={edit}
         action={
           <button
             type="button"
@@ -385,18 +394,18 @@ export function AccountCodeSettings({ company }: { company: { id: string; name: 
                     aria-label="Account codes"
                   >
                     <li className={`sticky top-0 z-10 border-b border-set-line ${rowBg}`}>
-                      {selectAll(allFilteredSelected, filtered.length === 0 || readOnly)}
+                      {selectAll(allFilteredSelected, filtered.length === 0 || locked)}
                     </li>
                     {filtered.map((row, index) => (
                       <li key={row.id} className={index > 0 ? "border-t border-set-line" : ""}>
-                        <label className={`${ROW} ${readOnly ? "" : "cursor-pointer"}`}>
+                        <label className={`${ROW} ${locked ? "" : "cursor-pointer"}`}>
                           <span className="min-w-0 flex-1 text-sm break-words text-set-ink">
                             {row.label}
                           </span>
                           <Tick
                             checked={selectedIds.has(row.id)}
                             onChange={() => toggleRow(row.id)}
-                            disabled={readOnly}
+                            disabled={locked}
                             label={`Include ${row.label} in payment account dropdown`}
                           />
                         </label>
@@ -418,11 +427,11 @@ export function AccountCodeSettings({ company }: { company: { id: string; name: 
               aria-describedby={
                 noneTicked && !readOnly ? "settings-account-none-ticked" : undefined
               }
-              title={saveTitle}
               className={SETTINGS_PRIMARY}
             >
               {saving ? PAYMENT_SETTINGS_COPY.saving : PAYMENT_SETTINGS_COPY.save}
             </button>
+            <CancelButton onCancel={cancel} disabled={saving} />
             {/* A gated button says why beside it (plain text, never only a `title`). */}
             {noneTicked && !readOnly ? (
               <p id="settings-account-none-ticked" className="text-[13px] text-set-ink-2">

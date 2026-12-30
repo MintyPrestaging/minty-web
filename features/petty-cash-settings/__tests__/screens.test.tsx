@@ -250,6 +250,14 @@ function show() {
   );
 }
 
+/** A card's Edit (the user, 2026-12-30: each card is locked until Edit; one open at a time). */
+async function editCard(
+  title: string,
+  user: { click: (el: Element) => Promise<void> } = userEvent,
+) {
+  await user.click(await screen.findByRole("button", { name: `Edit ${title}` }));
+}
+
 /** The page is drawn once `GET /settings` has answered. */
 const drawn = () => screen.findByRole("list", { name: "Electronic methods" });
 
@@ -353,6 +361,7 @@ describe("PettyCashSettingsScreen", () => {
     });
     show();
     const list = await drawn();
+    await editCard("Sales accounts and methods");
 
     const rows = within(list).getAllByRole("listitem");
     expect(rows.map((li) => li.querySelector("img"))).toEqual([null, null, null]);
@@ -412,7 +421,8 @@ describe("PettyCashSettingsScreen", () => {
       },
     ]);
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(salesCard().getByText("No changes to save yet")).toBeInTheDocument();
+    // saved: the card locks again (the user, 2026-12-30)
+    expect(salesCard().queryByRole("button", { name: "Save changes" })).toBeNull();
   });
 
   it("adds, renames, moves and takes off here; Save changes asks about what goes, then sends one PUT", async () => {
@@ -427,6 +437,7 @@ describe("PettyCashSettingsScreen", () => {
     });
     show();
     await drawn();
+    await editCard("Sales accounts and methods");
     const user = userEvent.setup();
 
     // add: the catalogue, picked - a chip at once, nothing sent
@@ -526,7 +537,8 @@ describe("PettyCashSettingsScreen", () => {
       },
     ]);
     expect(names("Electronic")).toEqual(["Alipay HK", "Visa", "Octopus"]);
-    expect(salesCard().getByText("No changes to save yet")).toBeInTheDocument();
+    // saved: the card locks again (the user, 2026-12-30)
+    expect(salesCard().queryByRole("button", { name: "Save changes" })).toBeNull();
   });
 
   it("the company's own method taken off is named as deleted in the question", async () => {
@@ -536,6 +548,7 @@ describe("PettyCashSettingsScreen", () => {
     });
     show();
     await drawn();
+    await editCard("Sales accounts and methods");
     const user = userEvent.setup();
     await user.click(card("Electronic").getByRole("button", { name: "Delete AlipayHK" }));
     await user.click(
@@ -562,6 +575,7 @@ describe("PettyCashSettingsScreen", () => {
     });
     show();
     await drawn();
+    await editCard("Sales accounts and methods");
     const user = userEvent.setup();
     await user.click(card("Electronic").getByRole("button", { name: "Edit AlipayHK" }));
     await user.type(
@@ -588,6 +602,7 @@ describe("PettyCashSettingsScreen", () => {
     });
     show();
     await drawn();
+    await editCard("Sales accounts and methods");
     const user = userEvent.setup();
 
     // the user, 2026-11-27 (as onboarding's): a typed name and + Add, or a row picked, adds at
@@ -678,6 +693,7 @@ describe("PettyCashSettingsScreen", () => {
     });
     show();
     await drawn();
+    await editCard("Electronic");
     const user = userEvent.setup();
     await user.click(card("Electronic").getByRole("combobox", { name: "Method" }));
     await user.click(card("Electronic").getByRole("option", { name: "Octopus" }));
@@ -685,6 +701,8 @@ describe("PettyCashSettingsScreen", () => {
     expect(await screen.findByText("Octopus added.")).toBeInTheDocument();
     expect(sent("POST /sales-methods")).toEqual([{ type: "electronic", sale_info_id: "o1" }]);
 
+    // each card its own Edit; Electronic holds nothing unsaved, so it locks as Delivery opens
+    await editCard("Delivery", user);
     await user.click(
       card("Delivery").getByRole("button", { name: "Remove Foodpanda from my list" }),
     );
@@ -710,6 +728,7 @@ describe("PettyCashSettingsScreen", () => {
     });
     show();
     await drawn();
+    await editCard("Account mapping");
     const user = userEvent.setup();
 
     const mapping = card("Account mapping");
@@ -732,8 +751,9 @@ describe("PettyCashSettingsScreen", () => {
     await user.click(save);
     expect(await screen.findByText("Account mapping saved.")).toBeInTheDocument();
     expect(sent("PUT /settings/xero/mapping")).toEqual([{ ...SAVED, cashsale_account: "a2" }]);
+    // saved: the card locks again (the user, 2026-12-30)
     await waitFor(() =>
-      expect(card("Account mapping").getByRole("button", { name: "Save Changes" })).toBeDisabled(),
+      expect(card("Account mapping").queryByRole("button", { name: "Save Changes" })).toBeNull(),
     );
   });
 
@@ -751,6 +771,7 @@ describe("PettyCashSettingsScreen", () => {
     });
     show();
     await drawn();
+    await editCard("Account mapping");
     const user = userEvent.setup();
     const mapping = card("Account mapping");
     await mapping.findByRole("combobox", { name: /deposit excess cash/ });
@@ -781,6 +802,7 @@ describe("PettyCashSettingsScreen", () => {
     });
     show();
     await drawn();
+    await editCard("Account mapping");
     const user = userEvent.setup();
     const mapping = card("Account mapping");
     const first = await mapping.findByRole("combobox", { name: /Select Petty Cash bank account/ });
@@ -818,8 +840,9 @@ describe("PettyCashSettingsScreen", () => {
     expect(await screen.findByText("Account mapping saved.")).toBeInTheDocument();
     // never picked, the cash addition bank goes as the deposit bank (SAVED's b2)
     expect(sent("PUT /settings/xero/mapping")).toEqual([SAVED]);
+    // saved: the card locks again (the user, 2026-12-30), Edit offered for the next change
     expect(
-      card("Account mapping").getByRole("button", { name: "Save Changes" }),
+      await card("Account mapping").findByRole("button", { name: "Edit Account mapping" }),
     ).toBeInTheDocument();
   });
 
@@ -842,6 +865,7 @@ describe("PettyCashSettingsScreen", () => {
     });
     show();
     await drawn();
+    await editCard("Petty Cash Account Code");
     const user = userEvent.setup();
     const codes = card("Petty Cash Account Code");
     const advertising = await codes.findByRole("checkbox", { name: "400 - Advertising" });
@@ -951,6 +975,40 @@ describe("PettyCashSettingsScreen - the sales accounts", () => {
   const save = () =>
     card("Sales accounts and methods").getByRole("button", { name: "Save changes" });
 
+  it("opens locked: the ticks and methods shown, none of their controls (the user, 2026-12-30)", async () => {
+    api({
+      "GET /settings": () => json(settings({ sales_parts: ON })),
+      "GET /settings/xero": () => json(xero()),
+    });
+    show();
+    await drawn();
+    expect(box(/Sales - Delivery/)).toBeDisabled();
+    expect(names("Electronic")).toEqual(["Visa", "AlipayHK"]);
+    const sales = card("Sales accounts and methods");
+    expect(sales.queryByRole("button", { name: /^(Delete|Remove|Move) / })).toBeNull();
+    expect(sales.queryByRole("combobox", { name: "Method" })).toBeNull();
+    expect(sales.queryByRole("button", { name: "Save changes" })).toBeNull();
+  });
+
+  it("Cancel puts the saved ticks and methods back and locks the card, sending nothing", async () => {
+    api({
+      "GET /settings": () => json(settings({ sales_parts: ON })),
+      "GET /settings/xero": () => json(xero()),
+    });
+    show();
+    await drawn();
+    const user = userEvent.setup();
+    await editCard("Sales accounts and methods", user);
+    await user.click(box(/Sales - Delivery/));
+    await user.click(card("Electronic").getByRole("button", { name: "Remove Visa from my list" }));
+    expect(names("Electronic")).toEqual(["AlipayHK"]);
+    await user.click(card("Sales accounts and methods").getByRole("button", { name: "Cancel" }));
+    expect(box(/Sales - Delivery/)).toHaveAttribute("aria-checked", "true");
+    expect(names("Electronic")).toEqual(["Visa", "AlipayHK"]);
+    expect(box(/Sales - Delivery/)).toBeDisabled();
+    expect(writes()).toEqual([]);
+  });
+
   it("sits under the account codes, ticked as the API says", async () => {
     api({
       "GET /settings": () => json(settings({ sales_parts: ON })),
@@ -958,6 +1016,7 @@ describe("PettyCashSettingsScreen - the sales accounts", () => {
     });
     show();
     await drawn();
+    await editCard("Sales accounts and methods");
     const order = Array.from(document.querySelectorAll("[data-settings-card]")).map((el) =>
       el.getAttribute("data-settings-card"),
     );
@@ -979,6 +1038,7 @@ describe("PettyCashSettingsScreen - the sales accounts", () => {
     });
     show();
     await drawn();
+    await editCard("Sales accounts and methods");
     expect(screen.getByRole("list", { name: "Delivery methods" })).toBeInTheDocument();
     await userEvent.click(box(/Sales - Delivery/));
     expect(
@@ -1016,6 +1076,7 @@ describe("PettyCashSettingsScreen - the sales accounts", () => {
     });
     show();
     await screen.findByRole("region", { name: "Sales accounts and methods" });
+    await editCard("Sales accounts and methods");
     await userEvent.click(box(/Sales - Cash/));
     expect(
       card("Sales accounts and methods").getByText(
@@ -1054,6 +1115,7 @@ describe("PettyCashSettingsScreen - the sales accounts", () => {
     show();
     await screen.findByRole("region", { name: "Sales accounts and methods" });
     const user = userEvent.setup();
+    await editCard("Sales accounts and methods", user);
     await user.click(box(/Sales - Electronic Payment/));
     expect(names("Electronic")).toEqual(["Visa", "Mastercard"]);
     await user.click(box(/Sales - Delivery/));
@@ -1086,6 +1148,7 @@ describe("PettyCashSettingsScreen - the sales accounts", () => {
     });
     show();
     await drawn();
+    await editCard("Sales accounts and methods");
     const user = userEvent.setup();
     // Delivery is off but still holds Foodpanda: turned on, it shows just that
     await user.click(box(/Sales - Delivery/));
@@ -1138,6 +1201,7 @@ describe("PettyCashSettingsScreen - the sales accounts", () => {
       show();
       await screen.findByRole("region", { name: "Sales accounts and methods" });
       const user = userEvent.setup();
+      await editCard("Sales accounts and methods", user);
       await user.click(box(tick));
       // the defaults came in; both taken off, the list is empty again
       for (const bin of card(title).getAllByRole("button", { name: /^(Delete|Remove) / }))
@@ -1166,6 +1230,7 @@ describe("PettyCashSettingsScreen - the sales accounts", () => {
     });
     show();
     await drawn();
+    await editCard("Sales accounts and methods");
     const accounts = screen.getByRole("region", { name: "Sales accounts and methods" });
     const electronic = within(accounts).getByRole("region", { name: "Electronic" });
     expect(
@@ -1256,6 +1321,7 @@ describe("PettyCashSettingsScreen - each sales account's code", () => {
       expect(electronic).toHaveAccessibleDescription(ELECTRONIC_NOTE);
       expect(delivery).toHaveAccessibleDescription(DELIVERY_NOTE);
       const user = userEvent.setup();
+      await editCard("Account mapping", user);
       await user.click(electronic);
       await user.click(mapping.getByRole("option", { name: /Sales/ }));
       expect(mapping.getByText(ELECTRONIC_NOTE)).toBeInTheDocument();
@@ -1287,6 +1353,7 @@ describe("PettyCashSettingsScreen - each sales account's code", () => {
     });
     show();
     await drawn();
+    await editCard("Account mapping");
     const mapping = card("Account mapping");
     const electronic = await mapping.findByRole("combobox", {
       name: /Select account code for electronic payment sales/,
@@ -1333,6 +1400,7 @@ describe("PettyCashSettingsScreen - leaving with unsaved Xero choices", () => {
     });
     show();
     await drawn();
+    await editCard("Petty Cash Account Code");
     const user = userEvent.setup();
     const codes = card("Petty Cash Account Code");
     await user.click(await codes.findByRole("checkbox", { name: "404 - Bank Fees" }));
@@ -1363,6 +1431,7 @@ describe("PettyCashSettingsScreen - leaving with unsaved Xero choices", () => {
     });
     show();
     await drawn();
+    await editCard("Sales accounts and methods");
     const user = userEvent.setup();
     await user.click(card("Electronic").getByRole("button", { name: "Remove Visa from my list" }));
     expect(names("Electronic")).toEqual(["AlipayHK"]);
@@ -1440,6 +1509,7 @@ describe("PettyCashSettingsScreen - auto-saved drafts", () => {
   });
 
   async function pickOwnerDrawings(user: ReturnType<typeof userEvent.setup>) {
+    await editCard("Account mapping", user);
     const mapping = card("Account mapping");
     const sales = await mapping.findByRole("combobox", {
       name: /Select account code for cash sales/,
@@ -1473,7 +1543,8 @@ describe("PettyCashSettingsScreen - auto-saved drafts", () => {
       name: /Select account code for cash sales/,
     });
     await waitFor(() => expect(sales).toHaveValue("Owner Drawings - 880"));
-    expect(mapping.getByRole("button", { name: "Save Changes" })).toBeEnabled();
+    // a draft put back opens its card by itself, a render after the values (the user, 2026-12-30)
+    expect(await mapping.findByRole("button", { name: "Save Changes" })).toBeEnabled();
     expect(screen.queryByText(/unsaved changes/)).toBeNull();
     expect(mapping.queryByRole("button", { name: "Restore" })).toBeNull();
     // the other cards keep their own drafts: none here, so nothing changes there
@@ -1564,6 +1635,7 @@ describe("PettyCashSettingsScreen - auto-saved drafts", () => {
   });
 
   it("the account codes and the sales accounts keep drafts of their own", async () => {
+    // one card is edited at a time (the user, 2026-12-30): the codes first, then the sales accounts
     api({
       "GET /settings": () => json(settings({ sales_parts: ON })),
       "GET /settings/xero": () => json(xero()),
@@ -1571,15 +1643,31 @@ describe("PettyCashSettingsScreen - auto-saved drafts", () => {
     const first = mount();
     await drawn();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await editCard("Petty Cash Account Code", user);
     await user.click(
       await card("Petty Cash Account Code").findByRole("checkbox", { name: "404 - Bank Fees" }),
     );
+    await wait2s();
+    expect(JSON.parse(localStorage.getItem(CODES) ?? "null").value).toEqual(["400", "404"]);
+    expect(localStorage.getItem(SALES)).toBeNull();
+    expect(localStorage.getItem(MAPPING)).toBeNull();
+    first.unmount();
+
+    const second = mount();
+    await drawn();
+    const codes = card("Petty Cash Account Code");
+    await waitFor(() =>
+      expect(codes.getByRole("checkbox", { name: "404 - Bank Fees" })).toBeChecked(),
+    );
+    // the codes' draft put back opened that card; Cancel drops it, and the sales accounts are next
+    await user.click(await codes.findByRole("button", { name: "Cancel" }));
+    expect(localStorage.getItem(CODES)).toBeNull();
+    await editCard("Sales accounts and methods", user);
     await user.click(
       card("Sales accounts and methods").getByRole("checkbox", { name: /Sales - Delivery/ }),
     );
     await user.click(card("Electronic").getByRole("button", { name: "Remove Visa from my list" }));
     await wait2s();
-    expect(JSON.parse(localStorage.getItem(CODES) ?? "null").value).toEqual(["400", "404"]);
     // shape 2 (2026-11-20): the ticks and the methods the card holds
     const kept = JSON.parse(localStorage.getItem(SALES) ?? "null");
     expect(kept.shape).toBe(2);
@@ -1587,22 +1675,23 @@ describe("PettyCashSettingsScreen - auto-saved drafts", () => {
       ticks: { ...ON, delivery: false },
       methods: { electronic: [ALIPAY], delivery: [FOODPANDA] },
     });
-    expect(localStorage.getItem(MAPPING)).toBeNull();
-    first.unmount();
+    expect(localStorage.getItem(CODES)).toBeNull();
+    second.unmount();
 
     mount();
     await drawn();
-    const codes = card("Petty Cash Account Code");
-    await waitFor(() =>
-      expect(codes.getByRole("checkbox", { name: "404 - Bank Fees" })).toBeChecked(),
-    );
     const sales = card("Sales accounts and methods");
-    expect(sales.getByRole("checkbox", { name: /Sales - Delivery/ })).toHaveAttribute(
-      "aria-checked",
-      "false",
+    await waitFor(() =>
+      expect(sales.getByRole("checkbox", { name: /Sales - Delivery/ })).toHaveAttribute(
+        "aria-checked",
+        "false",
+      ),
     );
     expect(names("Electronic")).toEqual(["AlipayHK"]);
-    expect(sales.getByText("2 changes not saved yet")).toBeInTheDocument();
+    expect(await sales.findByText("2 changes not saved yet")).toBeInTheDocument();
+    expect(
+      card("Petty Cash Account Code").getByRole("checkbox", { name: "404 - Bank Fees" }),
+    ).not.toBeChecked();
   });
 
   it("a sales draft from before shape 2 is not offered", async () => {
@@ -1632,7 +1721,7 @@ describe("PettyCashSettingsScreen - auto-saved drafts", () => {
     expect(localStorage.getItem(SALES)).toBeNull();
   });
 
-  it("Discard changes on leaving removes every card's draft", async () => {
+  it("Discard changes on leaving removes the card's draft", async () => {
     api({
       "GET /settings": () => json(settings()),
       "GET /settings/xero": () => json(xero()),
@@ -1640,12 +1729,8 @@ describe("PettyCashSettingsScreen - auto-saved drafts", () => {
     mount();
     await drawn();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    await user.click(
-      await card("Petty Cash Account Code").findByRole("checkbox", { name: "404 - Bank Fees" }),
-    );
     await pickOwnerDrawings(user);
     await wait2s();
-    expect(localStorage.getItem(CODES)).not.toBeNull();
     expect(localStorage.getItem(MAPPING)).not.toBeNull();
 
     await user.click(screen.getByRole("link", { name: "Users" }));
@@ -1654,7 +1739,6 @@ describe("PettyCashSettingsScreen - auto-saved drafts", () => {
     );
     expect(went).toEqual([expect.stringContaining("/settings/users")]);
     await wait2s();
-    expect(localStorage.getItem(CODES)).toBeNull();
     expect(localStorage.getItem(MAPPING)).toBeNull();
   });
 });
@@ -1693,6 +1777,7 @@ describe("PettyCashSettingsScreen - a new contact in the mapping", () => {
     card("Account mapping").findByRole("combobox", { name: /Select the Customer contact/ });
 
   async function holdNina(user: ReturnType<typeof userEvent.setup>) {
+    await editCard("Account mapping", user);
     const mapping = card("Account mapping");
     const box = await customer();
     await user.clear(box);
@@ -1826,7 +1911,8 @@ describe("PettyCashSettingsScreen - a new contact in the mapping", () => {
     await drawn();
     const mapping = card("Account mapping");
     await waitFor(async () => expect(await customer()).toHaveValue("Nina Ng"));
-    expect(mapping.getByRole("button", { name: "Save Changes" })).toBeEnabled();
+    // a draft put back opens its card by itself, a render after the values (the user, 2026-12-30)
+    expect(await mapping.findByRole("button", { name: "Save Changes" })).toBeEnabled();
     expect(writes()).toEqual([]);
   });
 });
@@ -1857,6 +1943,28 @@ describe("PettyCashSettingsScreen - the start date and opening balance", () => {
   const day = () => opening().getByRole("button", { name: /^Start date/ });
   const save = () => opening().getByRole("button", { name: "Save changes" });
 
+  it("opens locked until Edit; Cancel puts the saved amount back and locks it again (the user, 2026-12-30)", async () => {
+    api({
+      "GET /settings": () => json(settings({ opening: SET, permissions: EDIT })),
+      "GET /settings/xero": () => json(xero()),
+    });
+    show();
+    await drawn();
+    expect(amount()).toBeDisabled();
+    expect(day()).toBeDisabled();
+    expect(opening().queryByRole("button", { name: "Save changes" })).toBeNull();
+
+    const user = userEvent.setup();
+    await editCard(TITLE, user);
+    expect(screen.getByRole("region", { name: TITLE })).toHaveAttribute("data-editing");
+    await user.clear(amount());
+    await user.type(amount(), "99");
+    await user.click(opening().getByRole("button", { name: "Cancel" }));
+    expect(amount()).toHaveValue("1,234.50");
+    expect(amount()).toBeDisabled();
+    expect(writes()).toEqual([]);
+  });
+
   it("comes first with the saved day and amount, in the entity's currency", async () => {
     api({
       "GET /settings": () => json(settings({ opening: SET, permissions: EDIT })),
@@ -1864,6 +1972,7 @@ describe("PettyCashSettingsScreen - the start date and opening balance", () => {
     });
     show();
     await drawn();
+    await editCard("Start date and opening balance");
     const order = Array.from(document.querySelectorAll("[data-settings-card]")).map((el) =>
       el.getAttribute("data-settings-card"),
     );
@@ -1940,6 +2049,7 @@ describe("PettyCashSettingsScreen - the start date and opening balance", () => {
     });
     show();
     await drawn();
+    await editCard("Start date and opening balance");
     const user = userEvent.setup();
     await user.clear(amount());
     await user.type(amount(), "2000");
@@ -1956,7 +2066,8 @@ describe("PettyCashSettingsScreen - the start date and opening balance", () => {
     expect(sent("PUT /settings/opening")).toEqual([
       { start_date: "2026-12-01", opening_balance: 2000 },
     ]);
-    expect(save()).toBeDisabled();
+    // saved: the card locks again (the user, 2026-12-30)
+    expect(opening().queryByRole("button", { name: "Save changes" })).toBeNull();
   });
 
   // The user, 2026-12-12: only a draft so far - a change removes it, but only once confirmed.
@@ -1977,6 +2088,7 @@ describe("PettyCashSettingsScreen - the start date and opening balance", () => {
     });
     show();
     await drawn();
+    await editCard("Start date and opening balance");
     const user = userEvent.setup();
     await user.clear(amount());
     await user.type(amount(), "2000");
@@ -2012,6 +2124,7 @@ describe("PettyCashSettingsScreen - the start date and opening balance", () => {
     });
     show();
     await drawn();
+    await editCard("Start date and opening balance");
     const user = userEvent.setup();
     expect(day()).toHaveTextContent("Select a date");
     expect(amount()).toHaveValue("");
@@ -2065,6 +2178,7 @@ describe("PettyCashSettingsScreen - the start date and opening balance", () => {
     });
     show();
     await drawn();
+    await editCard("Start date and opening balance");
     const user = userEvent.setup();
     await user.clear(amount());
     await user.type(amount(), "5");

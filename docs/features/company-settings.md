@@ -84,6 +84,32 @@ face (the frames' Plus Jakarta Sans is the wordmark's only, CLAUDE.md).
 The browser tab names the tab and the company ("General - <company>", `SETTINGS_TAB_LABELS`,
 `lib/companyTitle.ts`, re-exported as each route's `generateMetadata`).
 
+### Cards locked until Edit (the user, 2026-12-30; `components/ui/settingsEdit.tsx`)
+
+On **General, Petty Cash Settings and Payment Settings** every card opens locked: values are
+shown, fields and ticks are off, and the change controls (Add, the row pencil and bin, Merge
+contacts, Restore, "Map it", Add New Method) are hidden. An outlined **Edit** button (pencil,
+`aria-label="Edit <card title>"`) sits at the card's top right; pressing it outlines the card in
+the palette's teal focus role (`border-set-tab ring-1 ring-set-tab`, the open tab's underline;
+`data-editing`) and focuses its first control. Users, Integration and Module & Subscription are
+not locked (the user, 2026-12-30: "no need").
+
+- **Cards held as a draft** (Entity name, Start date and opening balance, Account mapping, Account
+  codes, Sales accounts and methods, Payment Account Code) leave edit with **Save changes** or
+  **Cancel**. Cancel puts the saved values back and clears that card's browser draft; a save that
+  goes through locks the card; a refused one keeps it open.
+- **Cards whose actions save at once** (Chart of accounts, Contacts, the fallback Sales method
+  cards) leave edit with **Done** (hidden while an inline form or merge is open).
+- **One card at a time:** `SettingsShell` mounts `SettingsEditProvider`;
+  `useCardEdit(id, { title, dirty, canEdit })` opens a card and locks any other clean
+  one. While the open card has unsaved changes, another card's Edit is refused with the toast
+  "Save or cancel <title> first." and a scroll to it.
+- **No Edit for read-only people** (`canEdit` false: the card stays grey with the view-only
+  notice, as before; Payment Settings no longer shows them a disabled Save).
+- **A restored browser draft opens its card by itself** (the card turns dirty, so it is never
+  locked with changes in it). Search inputs stay usable while locked; the fold chevron still works.
+- Focus goes back to the Edit button on leaving edit. The API still checks every permission.
+
 ## Users
 
 The members - initials, name, address, role, "You", and "Subscriber" on the person whose card pays

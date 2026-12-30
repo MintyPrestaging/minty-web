@@ -33,7 +33,11 @@ does - so the two tables no longer drift after a save here.
 ## The card (`components/AccountCodeSettings.tsx`)
 
 **Payment Account Code** ("Only selected account code will appear when adding a payment in
-Payment." - the old copy, kept), in a `SettingsCard`, folding under a 44px chevron:
+Payment." - the old copy, kept), in a `SettingsCard`, folding under a 44px chevron. It opens
+locked until **Edit** (the user, 2026-12-30; `company-settings.md`, "Cards locked until Edit"):
+ticks and Select all are off and Save is hidden until Edit; then Save Changes + Cancel (Cancel
+puts the saved ticks back and drops the draft; a full save locks the card). Read-only people get
+no Edit and no Save. The card holds:
 
 - the search ("Search account code"), "Select all" for the rows shown (mixed when some are
   ticked; re-applied on fold and load), each row "<code> - <name>" as a 44px `<label>`, the list

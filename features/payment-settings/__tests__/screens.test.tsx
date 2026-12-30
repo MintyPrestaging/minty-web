@@ -124,6 +124,12 @@ const tick = (seed: Seed) =>
 const saveButton = () => screen.getByRole("button", { name: /Save Changes/ });
 const toastText = () => document.querySelector("[data-toast-type]")?.textContent ?? "";
 const codes = () => screen.findByRole("list", { name: "Account codes" });
+/** The codes read, then the card's Edit pressed (the user, 2026-12-30: locked until Edit). */
+async function unlocked(user: { click: (el: Element) => Promise<void> } = userEvent) {
+  const list = await codes();
+  await user.click(await screen.findByRole("button", { name: "Edit Payment Account Code" }));
+  return list;
+}
 
 /** Records where a followed link would have gone, instead of jsdom navigating. */
 const recorders: (() => void)[] = [];
@@ -189,6 +195,7 @@ describe("without a live Xero connection", () => {
 
     expect(await screen.findByRole("searchbox")).toBeInTheDocument();
     expect(screen.queryByText(/Xero isn't connected/)).toBeNull();
+    await unlocked();
     expect(screen.getByRole("button", { name: /Save Changes/ })).toBeInTheDocument();
     const read = asked().find((u) => new URL(u).pathname === "/api/v1/entity-bill-accounts/");
     expect(read).toContain("sync_chart=false");
@@ -325,7 +332,7 @@ describe("with Xero connected", () => {
   it("Select all ticks every code the search shows, and unticks them again", async () => {
     serve();
     show();
-    await codes();
+    await unlocked();
 
     const all = screen.getByRole("checkbox", { name: "Select all visible account codes" });
     // the rights arrive beside the codes: click only once the controls are live (a click on the
@@ -342,7 +349,7 @@ describe("with Xero connected", () => {
   it("a whole row is the tap target, not only the box", async () => {
     serve();
     show();
-    await codes();
+    await unlocked();
 
     await userEvent.click(screen.getByText(labelOf(ACCOUNTS[2])));
     expect(tick(ACCOUNTS[2])).toBeChecked();
@@ -369,7 +376,7 @@ describe("Save", () => {
   it("is the settings Primary, off until something changes", async () => {
     serve();
     show();
-    await codes();
+    await unlocked();
 
     expect(saveButton()).toBeDisabled();
     expect(saveButton().className).toContain(SETTINGS_PRIMARY);
@@ -386,14 +393,15 @@ describe("Save", () => {
   it("sends only the codes that changed, and says it went through", async () => {
     const { saved } = serve();
     show();
-    await codes();
+    await unlocked();
 
     await userEvent.click(tick(ACCOUNTS[2]));
     await userEvent.click(saveButton());
 
     await waitFor(() => expect(saved).toEqual([{ id: "account-310", is_active: true }]));
     await waitFor(() => expect(toastText()).toContain("Payment settings updated successfully"));
-    expect(saveButton()).toBeDisabled(); // saved: nothing left to save
+    // saved: the card locks again (the user, 2026-12-30)
+    expect(screen.queryByRole("button", { name: /Save Changes/ })).toBeNull();
   });
 
   it("sends the ticks ON before the ticks OFF", async () => {
@@ -401,7 +409,7 @@ describe("Save", () => {
     // server's at-least-one rule refuses the untick.
     const { saved } = serve();
     show();
-    await codes();
+    await unlocked();
 
     await userEvent.click(tick(ACCOUNTS[0])); // 200 Sales off
     await userEvent.click(tick(ACCOUNTS[2])); // 310 COGS on
@@ -417,7 +425,7 @@ describe("Save", () => {
   it("greys out with nothing ticked, and says to pick one beside it", async () => {
     serve();
     show();
-    await codes();
+    await unlocked();
 
     await userEvent.click(tick(ACCOUNTS[0]));
     await userEvent.click(tick(ACCOUNTS[1]));
@@ -431,7 +439,7 @@ describe("Save", () => {
   it("shows a 409 in the server's own words", async () => {
     serve({ save: () => json({ detail: "Keep at least one account code ticked." }, 409) });
     show();
-    await codes();
+    await unlocked();
 
     await userEvent.click(tick(ACCOUNTS[2]));
     await userEvent.click(saveButton());
@@ -442,7 +450,7 @@ describe("Save", () => {
   it("gives the generic retry line for any other refusal", async () => {
     serve({ save: () => json({ detail: "boom" }, 500) });
     show();
-    await codes();
+    await unlocked();
 
     await userEvent.click(tick(ACCOUNTS[2]));
     await userEvent.click(saveButton());
@@ -454,7 +462,7 @@ describe("Save", () => {
     // 310 on goes through; 200 off is refused.
     serve({ save: (id) => (id === "account-200" ? json({ detail: "no" }, 500) : json({})) });
     show();
-    await codes();
+    await unlocked();
 
     await userEvent.click(tick(ACCOUNTS[2]));
     await userEvent.click(tick(ACCOUNTS[0]));
@@ -466,6 +474,70 @@ describe("Save", () => {
     // and ticking 200 back is "nothing to save": 310 is already saved
     await userEvent.click(tick(ACCOUNTS[0]));
     expect(saveButton()).toBeDisabled();
+  });
+});
+
+describe("locked until Edit (the user, 2026-12-30)", () => {
+  it("opens locked: Edit at the title's right, the ticks dead and no Save", async () => {
+    serve();
+    show();
+    await codes();
+
+    const edit = await screen.findByRole("button", { name: "Edit Payment Account Code" });
+    expect(edit).toBeEnabled();
+    expect(tick(ACCOUNTS[2])).toBeDisabled();
+    expect(
+      screen.getByRole("checkbox", { name: "Select all visible account codes" }),
+    ).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /Save Changes/ })).toBeNull();
+    expect(document.querySelector("[data-editing]")).toBeNull();
+  });
+
+  it("Edit: a teal edge, live ticks, Save Changes and Cancel; Edit itself goes", async () => {
+    serve();
+    show();
+    await unlocked();
+
+    const card = screen.getByRole("region", { name: "Payment Account Code" });
+    expect(card).toHaveAttribute("data-editing");
+    expect(card.className).toContain("border-set-tab");
+    expect(tick(ACCOUNTS[2])).toBeEnabled();
+    expect(saveButton()).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit Payment Account Code" })).toBeNull();
+  });
+
+  it("Cancel puts the saved ticks back and locks the card, sending nothing", async () => {
+    const { saved } = serve();
+    show();
+    await unlocked();
+
+    await userEvent.click(tick(ACCOUNTS[2]));
+    expect(tick(ACCOUNTS[2])).toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(tick(ACCOUNTS[2])).not.toBeChecked();
+    expect(tick(ACCOUNTS[2])).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /Save Changes/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Edit Payment Account Code" })).toHaveFocus();
+    expect(saved).toEqual([]);
+  });
+
+  it("a save that went through locks the card; a refused one keeps it open", async () => {
+    serve({ save: (id) => (id === "account-310" ? json({ detail: "no" }, 500) : json({})) });
+    show();
+    await unlocked();
+
+    await userEvent.click(tick(ACCOUNTS[2]));
+    await userEvent.click(saveButton());
+    await waitFor(() => expect(toastText()).toContain("Some of those changes didn't save"));
+    expect(saveButton()).toBeInTheDocument();
+
+    await userEvent.click(tick(ACCOUNTS[2])); // back as saved
+    await userEvent.click(tick(ACCOUNTS[1])); // 260 off: this one goes through
+    await userEvent.click(saveButton());
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Save Changes/ })).toBeNull());
+    expect(tick(ACCOUNTS[0])).toBeDisabled();
   });
 });
 
@@ -485,11 +557,9 @@ describe("somebody who may not change these", () => {
     expect(
       screen.getByRole("checkbox", { name: "Select all visible account codes" }),
     ).toBeDisabled();
-    expect(saveButton()).toBeDisabled();
-    expect(saveButton()).toHaveAttribute(
-      "title",
-      "That task is reserved for our Accountants and Admins.",
-    );
+    // no Edit, so no Save (the user, 2026-12-30: the card is locked until Edit)
+    expect(screen.queryByRole("button", { name: "Edit Payment Account Code" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Save Changes/ })).toBeNull();
   });
 
   it("is told plainly when they are not a member of the company at all", async () => {
@@ -501,10 +571,8 @@ describe("somebody who may not change these", () => {
     expect(
       screen.getByText("Read-only access — you are not a member of this entity."),
     ).toBeInTheDocument();
-    expect(saveButton()).toHaveAttribute(
-      "title",
-      "Hmm, I can't let you in there. You have view-only access.",
-    );
+    expect(screen.queryByRole("button", { name: "Edit Payment Account Code" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Save Changes/ })).toBeNull();
   });
 
   it("the server's answer wins over whatever the token says", async () => {
@@ -514,7 +582,7 @@ describe("somebody who may not change these", () => {
 
     await codes();
     expect(tick(ACCOUNTS[0])).toBeDisabled();
-    expect(saveButton()).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /Save Changes/ })).toBeNull();
     expect(asked()).toContainEqual(expect.stringContaining("/api/v1/entity-bill-accounts/rights"));
   });
 
@@ -544,7 +612,7 @@ describe("leaving with ticks not saved", () => {
     serve();
     const went = navigationRecorder();
     show();
-    await codes();
+    await unlocked();
 
     await userEvent.click(tick(ACCOUNTS[2]));
     await userEvent.click(screen.getByRole("link", { name: "Users" }));
@@ -570,7 +638,7 @@ describe("leaving with ticks not saved", () => {
     serve();
     const went = navigationRecorder();
     show();
-    await codes();
+    await unlocked();
 
     await userEvent.click(tick(ACCOUNTS[2]));
     await userEvent.click(saveButton());
@@ -585,7 +653,7 @@ describe("leaving with ticks not saved", () => {
     serve({ save: () => json({ detail: "Keep at least one account code ticked." }, 409) });
     const went = navigationRecorder();
     show();
-    await codes();
+    await unlocked();
 
     await userEvent.click(tick(ACCOUNTS[2]));
     await userEvent.click(saveButton());
@@ -619,8 +687,8 @@ describe("auto-saved draft of the ticks", () => {
   it("kept 2 s after a tick; the page opened again puts the tick back at once, with no notice", async () => {
     serve();
     const first = mount();
-    await codes();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await unlocked(user);
     await user.click(tick(ACCOUNTS[2]));
     expect(localStorage.getItem(KEY)).toBeNull();
     await wait2s();
@@ -634,7 +702,8 @@ describe("auto-saved draft of the ticks", () => {
     mount();
     await codes();
     await waitFor(() => expect(tick(ACCOUNTS[2])).toBeChecked());
-    expect(saveButton()).toBeEnabled();
+    // a draft put back opens its card by itself, a render after the ticks (the user, 2026-12-30)
+    expect(await screen.findByRole("button", { name: /Save Changes/ })).toBeEnabled();
     expect(screen.queryByText(/unsaved changes/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Restore" })).toBeNull();
   });
@@ -642,8 +711,8 @@ describe("auto-saved draft of the ticks", () => {
   it("a Save that went through removes it", async () => {
     serve();
     mount();
-    await codes();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await unlocked(user);
     await user.click(tick(ACCOUNTS[2]));
     await wait2s();
     expect(localStorage.getItem(KEY)).not.toBeNull();
@@ -681,8 +750,8 @@ describe("auto-saved draft of the ticks", () => {
     serve();
     const went = navigationRecorder();
     mount();
-    await codes();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await unlocked(user);
     await user.click(tick(ACCOUNTS[2]));
     await wait2s();
     expect(localStorage.getItem(KEY)).not.toBeNull();

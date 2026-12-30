@@ -366,6 +366,11 @@ function showGeneral() {
   );
 }
 
+/** Entity name's Edit (the user, 2026-12-30: each card is locked until Edit). */
+async function editDetails(user: { click: (el: Element) => Promise<void> } = userEvent) {
+  await user.click(await screen.findByRole("button", { name: "Edit Entity name" }));
+}
+
 function showIntegration(xeroConflict: string | null = null) {
   render(
     <ToastProvider>
@@ -428,6 +433,7 @@ describe("GeneralScreen", () => {
   it("SET-G: the Entity name card, and Save changes waits for a change", async () => {
     flask({ "GET /api/me/company/integration": () => json(INTEGRATION) });
     showGeneral();
+    await editDetails();
 
     const name = await screen.findByRole("textbox", { name: /^Entity name/ });
     expect(name).toHaveValue("Olive Shop");
@@ -455,6 +461,7 @@ describe("GeneralScreen", () => {
             }),
     });
     showGeneral();
+    await editDetails();
 
     const save = await screen.findByRole("button", { name: "Save changes" });
     await userEvent.selectOptions(screen.getByLabelText(/^Country\s*\*?$/), "SG");
@@ -462,6 +469,9 @@ describe("GeneralScreen", () => {
     expect(await screen.findByText("Settings saved!")).toBeInTheDocument();
     expect(sent("PATCH /api/me/company/integration")).toEqual([{ country_code: "SG" }]);
 
+    // the save locked the card again (the user, 2026-12-30): Edit opens it for the next change
+    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+    await editDetails();
     const name = screen.getByRole("textbox", { name: /^Entity name/ });
     await userEvent.clear(name);
     await userEvent.type(name, "Other Co{Enter}");
@@ -471,6 +481,7 @@ describe("GeneralScreen", () => {
   it("an emptied name is never sent: it says so under the field until one is typed", async () => {
     flask({ "GET /api/me/company/integration": () => json(INTEGRATION) });
     showGeneral();
+    await editDetails();
     const missing = "The entity name is still empty. Add the entity name to continue.";
 
     const name = await screen.findByRole("textbox", { name: /^Entity name/ });
@@ -507,6 +518,7 @@ describe("GeneralScreen", () => {
     flask({ "GET /api/me/company/integration": () => json(INTEGRATION) });
     const went = navigationRecorder();
     showGeneral();
+    await editDetails();
 
     const country = await screen.findByLabelText(/^Country\s*\*?$/);
     await userEvent.selectOptions(country, "SG");
@@ -546,6 +558,7 @@ describe("GeneralScreen", () => {
     });
     const went = navigationRecorder();
     showGeneral();
+    await editDetails();
 
     await userEvent.selectOptions(await screen.findByLabelText(/^Country\s*\*?$/), "SG");
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
@@ -564,6 +577,7 @@ describe("GeneralScreen", () => {
         json({ ...INTEGRATION, currency_locked: true, message: "Settings saved!" }),
     });
     showGeneral();
+    await editDetails();
 
     const currency = await screen.findByLabelText(/^Currency\s*\*?$/);
     expect(currency).toBeDisabled();
@@ -597,6 +611,7 @@ describe("GeneralScreen", () => {
   it("not connected: the currency may be changed, with no Xero line", async () => {
     flask({ "GET /api/me/company/integration": () => json(INTEGRATION) });
     showGeneral();
+    await editDetails();
 
     expect(await screen.findByLabelText(/^Currency\s*\*?$/)).toBeEnabled();
     expect(screen.queryByText(/its currency stays the same as Xero's/)).toBeNull();
@@ -886,6 +901,7 @@ describe("GeneralScreen - auto-saved draft of the details", () => {
     flask({ "GET /api/me/company/integration": () => json(INTEGRATION) });
     const first = mount();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await editDetails(user);
     const name = await screen.findByRole("textbox", { name: /^Entity name/ });
     await user.type(name, " Ltd");
     await user.selectOptions(screen.getByLabelText(/^Country\s*\*?$/), "SG");
@@ -902,7 +918,8 @@ describe("GeneralScreen - auto-saved draft of the details", () => {
     const again = await screen.findByRole("textbox", { name: /^Entity name/ });
     await waitFor(() => expect(again).toHaveValue("Olive Shop Ltd"));
     expect(screen.getByLabelText(/^Country\s*\*?$/)).toHaveValue("SG");
-    expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    // a draft put back opens its card by itself, a render after the values (the user, 2026-12-30)
+    expect(await screen.findByRole("button", { name: "Save changes" })).toBeEnabled();
     expect(screen.queryByText(/unsaved changes/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Restore" })).toBeNull();
   });
@@ -911,6 +928,7 @@ describe("GeneralScreen - auto-saved draft of the details", () => {
     flask({ "GET /api/me/company/integration": () => json(INTEGRATION) });
     const first = mount();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await editDetails(user);
     await user.selectOptions(await screen.findByLabelText(/^Currency\s*\*?$/), "c-sgd");
     await user.selectOptions(screen.getByLabelText(/^Country\s*\*?$/), "SG");
     await wait2s();
@@ -925,7 +943,7 @@ describe("GeneralScreen - auto-saved draft of the details", () => {
     mount();
     await waitFor(() => expect(screen.getByLabelText(/^Country\s*\*?$/)).toHaveValue("SG"));
     expect(screen.getByLabelText(/^Currency\s*\*?$/)).toHaveValue("c-hkd");
-    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await user.click(await screen.findByRole("button", { name: "Save changes" }));
     expect(await screen.findByText("Settings saved!")).toBeInTheDocument();
     expect(sent("PATCH /api/me/company/integration")).toEqual([{ country_code: "SG" }]);
   });
@@ -942,6 +960,7 @@ describe("GeneralScreen - auto-saved draft of the details", () => {
     });
     mount();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await editDetails(user);
     await user.selectOptions(await screen.findByLabelText(/^Country\s*\*?$/), "SG");
     await wait2s();
     expect(localStorage.getItem(KEY)).not.toBeNull();
@@ -959,6 +978,7 @@ describe("GeneralScreen - auto-saved draft of the details", () => {
     });
     mount();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await editDetails(user);
     await user.type(await screen.findByRole("textbox", { name: /^Entity name/ }), " Ltd");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("someone got there first");
@@ -994,6 +1014,7 @@ describe("GeneralScreen - auto-saved draft of the details", () => {
     const went = navigationRecorder();
     mount();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await editDetails(user);
     await user.selectOptions(await screen.findByLabelText(/^Country\s*\*?$/), "SG");
     await wait2s();
     expect(localStorage.getItem(KEY)).not.toBeNull();

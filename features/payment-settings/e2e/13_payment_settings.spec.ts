@@ -203,8 +203,15 @@ async function arrive(
   if (options.connected !== false) {
     await expect(tick(page, "200")).toBeChecked();
     await expect(tick(page, "310")).not.toBeChecked();
+    await unlock(page);
   }
   return run;
+}
+
+/** The card opens locked until Edit (the user, 2026-12-30). */
+async function unlock(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Edit Payment Account Code" }).click();
+  await expect(tick(page, "310")).toBeEnabled();
 }
 
 /** Arrive with another page of this app behind the tab, so Back has somewhere to go. */
@@ -215,6 +222,7 @@ async function arriveFromAnotherPage(page: Page): Promise<Run> {
   await page.goto("/maintenance");
   await page.goto(PAGE);
   await expect(tick(page, "200")).toBeChecked();
+  await unlock(page);
   return run;
 }
 

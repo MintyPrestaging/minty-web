@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 import { SettingsPage } from "@/components/ui/SettingsPage";
 import type { CompanySettingsTab } from "@/lib/hubPaths";
 import { getModuleClaims, type ModuleClaims } from "@/lib/moduleClaims";
+import { EditButton, SettingsEditProvider, type CardEdit } from "@/components/ui/settingsEdit";
 import { sectionId } from "@/lib/settingsTabs";
 
 export function SettingsShell({
@@ -39,7 +40,7 @@ export function SettingsShell({
   );
   return (
     <SettingsPage company={company} access={access} tab={tab}>
-      {children}
+      <SettingsEditProvider>{children}</SettingsEditProvider>
     </SettingsPage>
   );
 }
@@ -57,6 +58,7 @@ export function SettingsCard({
   lead,
   readOnly = false,
   action,
+  edit,
   children,
 }: {
   title?: ReactNode;
@@ -68,19 +70,55 @@ export function SettingsCard({
   readOnly?: boolean;
   /** A control at the title's right (Invite). */
   action?: ReactNode;
+  /**
+   * The card's lock (`useCardEdit`, the user 2026-12-30): locked, an Edit button at the title's
+   * right; being edited, a teal edge (the focus role). Absent = the viewer may not change the card (no Edit).
+   */
+  edit?: CardEdit;
   children: ReactNode;
 }) {
   const ownId = useId();
   const headingId = titleId ?? ownId;
   const inRail = railTitle ?? (typeof title === "string" ? title : undefined);
+  const sectionRef = useRef<HTMLElement>(null);
+  const editing = edit?.editing ?? false;
+  const wasEditing = useRef(editing);
+  // Edit pressed: focus to the card's first control; edit left: back to its Edit button - unless
+  // focus already went elsewhere (another card's Edit opened that card).
+  useEffect(() => {
+    const el = sectionRef.current;
+    const was = wasEditing.current;
+    wasEditing.current = editing;
+    if (!el || was === editing) return;
+    if (editing) {
+      firstControl(el)?.focus();
+    } else {
+      const active = document.activeElement;
+      if (!active || active === document.body || el.contains(active)) {
+        el.querySelector<HTMLElement>("[data-edit-button]")?.focus();
+      }
+    }
+  }, [editing]);
+  const controls =
+    edit && !edit.editing ? (
+      <div className="flex shrink-0 items-start gap-2">
+        <EditButton edit={edit} />
+        {action}
+      </div>
+    ) : (
+      action
+    );
   return (
     <section
+      ref={sectionRef}
       aria-labelledby={title ? headingId : undefined}
       id={inRail ? sectionId(inRail) : undefined}
       data-settings-section={inRail}
-      className={`flex min-w-0 scroll-mt-[var(--settings-offset,0px)] flex-col gap-4 rounded-[14px] border border-set-edge p-5 focus:outline-none sm:p-6 ${readOnly ? "bg-set-pill" : "bg-surface-card"}`}
+      data-edit-card={edit?.id}
+      data-editing={editing ? "" : undefined}
+      className={`flex min-w-0 scroll-mt-[var(--settings-offset,0px)] flex-col gap-4 rounded-[14px] border p-5 focus:outline-none sm:p-6 ${editing ? "border-set-tab ring-1 ring-set-tab" : "border-set-edge"} ${readOnly ? "bg-set-pill" : "bg-surface-card"}`}
     >
-      {title || lead || action ? (
+      {title || lead || controls ? (
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 flex-col gap-4">
             {title ? (
@@ -90,11 +128,27 @@ export function SettingsCard({
             ) : null}
             {lead ? <p className="text-[13px] text-set-ink-2">{lead}</p> : null}
           </div>
-          {action}
+          {controls}
         </div>
       ) : null}
       {children}
     </section>
+  );
+}
+
+/** The first control a card in edit offers: a field, else a button (not a search box or a fold). */
+function firstControl(el: HTMLElement): HTMLElement | null {
+  const usable = (n: HTMLElement) =>
+    !n.hasAttribute("disabled") &&
+    n.getAttribute("type") !== "search" &&
+    !n.hasAttribute("aria-expanded") &&
+    !n.closest("[hidden]");
+  const fields = Array.from(el.querySelectorAll<HTMLElement>("input, select, textarea"));
+  const buttons = Array.from(el.querySelectorAll<HTMLElement>("button, [role=checkbox]"));
+  return (
+    fields.find((n) => usable(n) && !(n as HTMLInputElement).placeholder?.startsWith("Search")) ??
+    buttons.find(usable) ??
+    null
   );
 }
 

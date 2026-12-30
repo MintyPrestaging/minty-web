@@ -124,6 +124,11 @@ run" below).
       open tab is underlined teal and bold. At 360 the row scrolls inside itself, starting with the
       open tab in view, and the page never scrolls sideways.
 - [ ] The menu's Settings opens General.
+- [ ] General, Petty Cash Settings and Payment Settings: every card opens locked (fields off, no
+      Add/pencil/bin/Merge/Restore); Edit outlines it teal and shows them; Save or Cancel (draft
+      cards) and Done (chart, contacts) lock it again; Cancel restores the saved values; a second
+      card's Edit while the first has changes shows "Save or cancel <title> first."; a read-only
+      role sees no Edit; a draft restored on reload opens its card.
 
 - [ ] The company name field is editable only as an admin; country/currency only as an
       accountant or above — confirm a lower role sees them read-only with the reason stated.
